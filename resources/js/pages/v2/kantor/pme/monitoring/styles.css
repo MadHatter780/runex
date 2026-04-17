@@ -1,0 +1,73 @@
+@import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@500;600;700&display=swap');
+
+.theme-dark .monitoring-page .v2-card-surface {
+    border-color: #334155 !important;
+    background: linear-gradient(160deg, #0f172a 0%, #111c2f 100%) !important;
+    box-shadow: 0 18px 36px rgba(2, 6, 23, 0.38);
+}
+
+.theme-dark .monitoring-page .v2-card-surface [class*='border-slate-2'],
+.theme-dark .monitoring-page .v2-card-surface [class*='border-slate-3'] {
+    border-color: #334155 !important;
+}
+
+.theme-dark .monitoring-page .v2-card-surface [class*='bg-white'],
+.theme-dark .monitoring-page .v2-card-surface [class*='bg-slate-50'] {
+    background-color: rgba(15, 23, 42, 0.72) !important;
+}
+
+.theme-dark .monitoring-page .v2-card-surface [class*='text-slate-700'] {
+    color: #e2e8f0 !important;
+}
+
+.theme-dark .monitoring-page .v2-card-surface [class*='text-slate-600'] {
+    color: #cbd5e1 !important;
+}
+
+.theme-dark .monitoring-page .v2-card-surface [class*='text-slate-500'] {
+    color: #94a3b8 !important;
+}
+
+.theme-dark .monitoring-page .v2-card-surface [class*='text-slate-400'],
+.theme-dark .monitoring-page .v2-card-surface [class*='text-slate-300'] {
+    color: #64748b !important;
+}
+
+.theme-dark .monitoring-page .v2-card-surface [class*='text-slate-50'] {
+    color: #f8fafc !important;
+}
+
+.timelapse-stripes {
+    background-image: linear-gradient(
+        135deg,
+        #22c55e 25%,
+        #4ade80 25%,
+        #4ade80 50%,
+        #22c55e 50%,
+        #22c55e 75%,
+        #4ade80 75%,
+        #4ade80 100%
+    );
+    background-size: 24px 24px;
+    will-change: background-position;
+    animation: timelapseStripeMove 2800ms linear infinite;
+}
+
+.frequency-electro-number {
+    font-family: 'Exo 2', ui-sans-serif, system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.01em;
+    text-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.1),
+        0 0 8px rgba(56, 189, 248, 0.16);
+}
+
+@keyframes timelapseStripeMove {
+    0% {
+        background-position: 0 0;
+    }
+
+    100% {
+        background-position: 24px 0;
+    }
+}

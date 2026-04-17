@@ -1,0 +1,224 @@
+<div className={`w-full pt-2 transition-all duration-500 ease-out ${ frequencyMetric.isPanelVisible
+    ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0' }`}>
+    <div
+        className="relative h-full overflow-hidden rounded-2xl border border-slate-800/80 bg-[radial-gradient(circle_at_top_left,_rgba(56,189,248,0.22),_transparent_32%),linear-gradient(135deg,_#08111f_0%,_#0f172a_45%,_#172033_100%)] p-4 text-slate-100 shadow-[0_24px_60px_rgba(15,23,42,0.28)] sm:p-6 xl:min-h-[620px]">
+        <div
+            className="pointer-events-none absolute inset-0 bg-[linear-gradient(115deg,rgba(255,255,255,0.18)_0%,rgba(255,255,255,0.04)_24%,transparent_42%)] opacity-70" />
+        <div
+            className="pointer-events-none absolute top-10 -right-12 h-28 w-28 rounded-full bg-orange-400/20 blur-3xl" />
+        <div className="pointer-events-none absolute bottom-2 -left-8 h-24 w-24 rounded-full bg-sky-400/20 blur-3xl" />
+
+        <div className="relative h-full w-full">
+            <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <div className="text-sm font-semibold tracking-[0.22em] text-slate-200/90 uppercase">
+                        Frequency Monitor
+                    </div>
+                    <div className="mt-1 text-xs tracking-[0.18em] text-slate-300/65">
+                        Realtime MQTT line stability
+                    </div>
+                </div>
+                <div className={`rounded-full border px-3 py-1 text-[11px] tracking-[0.18em] uppercase
+                    ${frequencyMetric.statusClass}`}>
+                    {frequencyMetric.statusText}
+                </div>
+            </div>
+            <div
+                className="relative h-15 w-full overflow-hidden rounded-xl [mask-image:repeating-linear-gradient(90deg,#000_0px,#000_4px,transparent_4px,transparent_8px)] [-webkit-mask-image:repeating-linear-gradient(90deg,#000_0px,#000_4px,transparent_4px,transparent_8px)]">
+                <div
+                    className="absolute inset-0 rounded-xl bg-[linear-gradient(90deg,rgba(74,222,128,0.92)_0%,rgba(251,191,36,0.88)_46%,rgba(249,115,22,0.9)_72%,rgba(239,68,68,0.94)_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_0_18px_rgba(148,163,184,0.06)]">
+                </div>
+                <div className="absolute inset-y-0 right-0 z-10 rounded-r-xl bg-[linear-gradient(90deg,rgb(248,250,252)_0%,rgb(226,232,240)_28%,rgb(203,213,225)_62%,rgb(148,163,184)_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_0_24px_rgba(148,163,184,0.08)]"
+                    style={{ width: `${100 - frequencyMetric.maskWidthPercent}%`, }}></div>
+            </div>
+            <div className="mt-5 rounded-2xl border border-white/8 bg-white/[0.04] px-3 py-4 sm:px-4">
+                <div className="flex flex-col items-center">
+                    <div className="text-xs tracking-[0.2em] text-slate-300/60 uppercase">
+                        Current Frequency
+                    </div>
+                    <div className="mt-2 flex items-end justify-center">
+                        <div className="text-center text-4xl font-light sm:text-5xl">
+                            {formatMetric(
+                            frequencyMetric.value,
+                            )}
+                        </div>
+                        <div className="mb-1 ml-1 text-lg text-slate-200/90">
+                            Hz
+                        </div>
+                    </div>
+                    <div className="mt-1 text-xs font-thin text-slate-300/75 italic">
+                        Nominal reference 50.00 Hz
+                    </div>
+                </div>
+            </div>
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="min-h-[76px] rounded-xl border border-white/10 bg-white/[0.06] px-4 py-3">
+                    <div className="text-[11px] tracking-[0.16em] text-slate-300/55 uppercase">
+                        Last Update
+                    </div>
+                    <div className="mt-1 text-sm font-semibold text-slate-50">
+                        {frequencyMetric.latestTimeText}{' '}
+                        WIB
+                    </div>
+                </div>
+                <div className="min-h-[76px] rounded-xl border border-white/10 bg-white/[0.06] px-4 py-3">
+                    <div className="text-[11px] tracking-[0.16em] text-slate-300/55 uppercase">
+                        Previous
+                    </div>
+                    <div className="mt-1 text-sm font-semibold text-slate-50">
+                        {formatMetric(
+                        frequencyMetric.previousValue,
+                        )}{' '}
+                        Hz
+                    </div>
+                </div>
+                <div className="min-h-[76px] rounded-xl border border-white/10 bg-white/[0.06] px-4 py-3">
+                    <div className="text-[11px] tracking-[0.16em] text-slate-300/55 uppercase">
+                        Delta
+                    </div>
+                    <div className={`mt-1 text-sm font-semibold ${frequencyMetric.deltaTextClass}`}>
+                        {frequencyMetric.deltaText ||
+                        'Stabil'}
+                    </div>
+                </div>
+                <div className="min-h-[76px] rounded-xl border border-white/10 bg-white/[0.06] px-4 py-3">
+                    <div className="text-[11px] tracking-[0.16em] text-slate-300/55 uppercase">
+                        Window
+                    </div>
+                    <div className="mt-1 text-sm font-semibold text-slate-50">
+                        {
+                        frequencyMetric.trendData
+                        .length
+                        }{' '}
+                        pts
+                    </div>
+                </div>
+            </div>
+            <div className="my-4 h-px w-full bg-white/10" />
+            <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
+                <div className="text-[11px] tracking-[0.16em] text-slate-300/75 uppercase">
+                    KWH Cost Snapshot
+                </div>
+                <div className="text-[11px] text-slate-300/60">
+                    Simulasi biaya realtime
+                </div>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="min-h-[76px] rounded-xl border border-white/10 bg-white/[0.06] px-4 py-3">
+                    <div className="text-[11px] tracking-[0.16em] text-slate-300/65 uppercase">
+                        Tarif / kWh
+                    </div>
+                    <div className="mt-1 text-sm font-semibold text-slate-50">
+                        {formatIdr(
+                        DEFAULT_KWH_TARIFF_IDR,
+                        )}
+                    </div>
+                </div>
+                <div className="min-h-[76px] rounded-xl border border-white/10 bg-white/[0.06] px-4 py-3">
+                    <div className="text-[11px] tracking-[0.16em] text-slate-300/65 uppercase">
+                        Biaya Energi
+                    </div>
+                    <div className="mt-1 text-sm font-semibold text-emerald-300">
+                        {formatIdr(
+                        kwhMetric.energyCost,
+                        )}
+                    </div>
+                </div>
+                <div className="min-h-[76px] rounded-xl border border-white/10 bg-white/[0.06] px-4 py-3">
+                    <div className="text-[11px] tracking-[0.16em] text-slate-300/65 uppercase">
+                        PPJ + Admin
+                    </div>
+                    <div className="mt-1 text-sm font-semibold text-amber-300">
+                        {formatIdr(
+                        kwhMetric.ppjCost +
+                        kwhMetric.adminCost,
+                        )}
+                    </div>
+                </div>
+                <div className="min-h-[76px] rounded-xl border border-white/10 bg-white/[0.06] px-4 py-3">
+                    <div className="text-[11px] tracking-[0.16em] text-slate-300/65 uppercase">
+                        Total Estimasi
+                    </div>
+                    <div className="mt-1 text-sm font-semibold text-sky-300">
+                        {formatIdr(
+                        kwhMetric.estimatedTotalCost,
+                        )}
+                    </div>
+                </div>
+            </div>
+            <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.06] px-3 py-3 sm:px-4">
+                <div className="text-[11px] tracking-[0.16em] text-slate-300/70 uppercase">
+                    Detail Simulasi KWH & Biaya
+                </div>
+                <div
+                    className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1 text-xs leading-6 text-slate-200/85 md:grid-cols-2">
+                    <div>
+                        Konsumsi saat ini:{' '}
+                        <span className="font-semibold text-slate-50">
+                            {formatMetric(
+                            kwhMetric.normalizedValue,
+                            )}{' '}
+                            kWh
+                        </span>
+                    </div>
+                    <div>
+                        Rata-rata window:{' '}
+                        <span className="font-semibold text-slate-50">
+                            {formatMetric(
+                            kwhMetric.averageWindowValue,
+                            )}{' '}
+                            kWh
+                        </span>
+                    </div>
+                    <div>
+                        Proyeksi harian (x24):{' '}
+                        <span className="font-semibold text-slate-50">
+                            {formatIdr(
+                            kwhMetric.dailyProjectionCost,
+                            )}
+                        </span>
+                    </div>
+                    <div>
+                        Proyeksi bulanan (30 hari):{' '}
+                        <span className="font-semibold text-slate-50">
+                            {formatIdr(
+                            kwhMetric.monthlyProjectionCost,
+                            )}
+                        </span>
+                    </div>
+                    <div>
+                        Biaya rata-rata/window:{' '}
+                        <span className="font-semibold text-slate-50">
+                            {formatIdr(
+                            kwhMetric.averageWindowCost,
+                            )}
+                        </span>
+                    </div>
+                    <div>
+                        Tarif tambahan:{' '}
+                        <span className="font-semibold text-slate-50">
+                            PPJ{' '}
+                            {(
+                            DEFAULT_PPJ_RATE * 100
+                            ).toFixed(1)}
+                            % + Admin{' '}
+                            {(
+                            DEFAULT_ADMIN_RATE * 100
+                            ).toFixed(1)}
+                            %
+                        </span>
+                    </div>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-2 text-[11px] text-slate-300/80">
+                    <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-1">
+                        Biaya Energi = kWh x Tarif
+                    </span>
+                    <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-1">
+                        Total = Biaya Energi + PPJ +
+                        Admin
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

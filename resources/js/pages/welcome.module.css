@@ -1,0 +1,72 @@
+.loader svg {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+}
+
+.loader svg rect {
+    fill: none;
+    width: 64px;
+    height: 64px;
+    stroke-width: 10px;
+    stroke: #fff;
+    stroke-dasharray: 64;
+    stroke-dashoffset: 32;
+    animation: animate 3s cubic-bezier(0.075, 0.82, 0.165, 1) infinite;
+}
+
+.lineRevealLeft {
+    transform-origin: right;
+    animation: line-reveal-left 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.lineRevealRight {
+    transform-origin: left;
+    animation: line-reveal-right 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.lineHiddenLeft {
+    transform: scaleX(0);
+    transform-origin: right;
+}
+
+.lineHiddenRight {
+    transform: scaleX(0);
+    transform-origin: left;
+}
+
+@keyframes animate {
+    0% {
+        stroke-dashoffset: 32;
+    }
+    25% {
+        stroke-dashoffset: 96;
+    }
+    50% {
+        stroke-dashoffset: 160;
+    }
+    75% {
+        stroke-dashoffset: 224;
+    }
+    100% {
+        stroke-dashoffset: 288;
+    }
+}
+
+@keyframes line-reveal-left {
+    0% {
+        transform: scaleX(0);
+    }
+    100% {
+        transform: scaleX(1);
+    }
+}
+
+@keyframes line-reveal-right {
+    0% {
+        transform: scaleX(0);
+    }
+    100% {
+        transform: scaleX(1);
+    }
+}

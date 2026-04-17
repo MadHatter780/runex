@@ -1,0 +1,26 @@
+@"
+.phpunit_cache
+/bootstrap/ssr
+/node_modules
+/public/build
+/public/hot
+/public/storage
+/resources/js/actions
+/resources/js/routes
+/resources/js/wayfinder
+/storage/*.key
+/storage/logs
+/storage/framework
+/storage/firebase
+/vendor
+.env
+.env.backup
+.env.production
+npm-debug.log
+yarn-error.log
+auth.json
+.vscode
+.idea
+.fleet
+.zed
+"@ | Out-File -Encoding utf8 .gitignore

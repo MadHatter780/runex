@@ -1,0 +1,4 @@
+resources/js/components/ui/*
+resources/views/mail/*
+storage/firebase/firebase.json
+
