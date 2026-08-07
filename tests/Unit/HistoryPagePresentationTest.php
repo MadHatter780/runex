@@ -24,5 +24,12 @@ test('history page presents its controls in clear responsive sections', function
         ->toContain('formatDayOfMonthLabel')
         ->toContain('Belum ada periode dipilih.')
         ->toContain('Filter aktif.')
+        ->toContain('const defaultSecondaryParameters = chartSelectedParameters.slice(1)')
+        ->toContain('new Set([')
+        ->toContain('width={72}')
+        ->toContain('formatMeasurementValue')
+        ->toContain('minimumFractionDigits: 2')
+        ->toContain('maximumFractionDigits: 2')
+        ->toContain("notation: 'compact'")
         ->toContain('dark:bg-slate-950/80');
 });

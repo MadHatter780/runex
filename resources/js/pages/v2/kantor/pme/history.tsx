@@ -468,11 +468,19 @@ export default function History({
     }, [hourlyChartDateOptions]);
 
     useEffect(() => {
-        setSecondaryAxisParameters((previous) =>
-            previous.filter((parameter) =>
+        setSecondaryAxisParameters((previous) => {
+            const availablePreviousParameters = previous.filter((parameter) =>
                 chartSelectedParameters.includes(parameter),
-            ),
-        );
+            );
+            const defaultSecondaryParameters = chartSelectedParameters.slice(1);
+
+            return Array.from(
+                new Set([
+                    ...availablePreviousParameters,
+                    ...defaultSecondaryParameters,
+                ]),
+            );
+        });
     }, [chartSelectedParameters]);
 
     useEffect(() => {
@@ -1694,7 +1702,7 @@ export default function History({
                                                         fill: chartPalette.tickColor,
                                                     }}
                                                     tickMargin={8}
-                                                    width={58}
+                                                    width={72}
                                                     tickFormatter={(value) =>
                                                         formatChartYAxisLabel(
                                                             value,
@@ -1718,7 +1726,7 @@ export default function History({
                                                         fill: chartPalette.tickColor,
                                                     }}
                                                     tickMargin={8}
-                                                    width={58}
+                                                    width={72}
                                                     tickFormatter={(value) =>
                                                         formatChartYAxisLabel(
                                                             value,
@@ -1747,13 +1755,9 @@ export default function History({
                                                             | number
                                                             | undefined,
                                                     ) => [
-                                                        Number.isFinite(
-                                                            Number(value),
-                                                        )
-                                                            ? Number(
-                                                                  value,
-                                                              ).toFixed(2)
-                                                            : '-',
+                                                        formatMeasurementValue(
+                                                            value,
+                                                        ),
                                                         (() => {
                                                             const parameterName =
                                                                 String(
@@ -3068,8 +3072,8 @@ export default function History({
                                                                                             </span>
                                                                                         ) : (
                                                                                             <span className="inline-flex min-w-20 justify-end rounded-md bg-cyan-50 px-2 py-1 font-semibold text-cyan-700 dark:bg-cyan-500/10 dark:text-cyan-200">
-                                                                                                {value.toFixed(
-                                                                                                    2,
+                                                                                                {formatMeasurementValue(
+                                                                                                    value,
                                                                                                 )}
                                                                                             </span>
                                                                                         )}
@@ -3224,8 +3228,8 @@ export default function History({
                                                                             {value ===
                                                                             null
                                                                                 ? '-'
-                                                                                : value.toFixed(
-                                                                                      2,
+                                                                                : formatMeasurementValue(
+                                                                                      value,
                                                                                   )}
                                                                         </td>
                                                                     );
@@ -3874,8 +3878,28 @@ function formatChartYAxisLabel(value: string | number | undefined): string {
         return '-';
     }
 
+    if (Math.abs(numeric) >= 1_000_000) {
+        return numeric.toLocaleString('id-ID', {
+            notation: 'compact',
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 2,
+        });
+    }
+
     return numeric.toLocaleString('id-ID', {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
+}
+
+function formatMeasurementValue(value: string | number | undefined): string {
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric)) {
+        return '-';
+    }
+
+    return numeric.toLocaleString('id-ID', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
     });
 }
