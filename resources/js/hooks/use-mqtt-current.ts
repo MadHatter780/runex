@@ -29,8 +29,7 @@ type UseMqttTopicDataResult = {
     topic: string;
 };
 
-const DEFAULT_BROKER_URL =
-    import.meta.env.VITE_MQTT_WS_URL ?? 'wss://broker.emqx.io:8084/mqtt';
+const DEFAULT_BROKER_URL = 'ws://192.168.1.52:9001/mqtt';
 const DEFAULT_TOPIC =
     import.meta.env.VITE_MQTT_TOPIC_CURRENT ?? 'fullmes/current';
 const DEFAULT_USERNAME = import.meta.env.VITE_MQTT_USERNAME;
@@ -128,16 +127,27 @@ export function useMqttTopicData(
 
     useEffect(() => {
         if (!enabled) {
-            setMqttStatus('disconnected');
-            setMqttError(null);
-            setRawPayload(null);
-            setPayloadData(null);
+            console.info(`[${logLabel}] MQTT WS disabled`, { topic });
+            const resetStateTimerId = window.setTimeout(() => {
+                setMqttStatus('disconnected');
+                setMqttError(null);
+                setRawPayload(null);
+                setPayloadData(null);
+            }, 0);
 
-            return;
+            return () => window.clearTimeout(resetStateTimerId);
         }
 
+        const clientId = `fullmes-${Math.random().toString(16).slice(2, 10)}`;
+
+        console.info(`[${logLabel}] MQTT WS connecting`, {
+            brokerUrl,
+            clientId,
+            topic,
+        });
+
         const client = mqtt.connect(brokerUrl, {
-            clientId: `fullmes-${Math.random().toString(16).slice(2, 10)}`,
+            clientId,
             username,
             password,
             clean: true,
@@ -146,26 +156,61 @@ export function useMqttTopicData(
         });
 
         client.on('connect', () => {
+            console.info(`[${logLabel}] MQTT WS connected`, {
+                brokerUrl,
+                clientId,
+                topic,
+            });
             setMqttStatus('connected');
             setMqttError(null);
 
-            client.subscribe(topic, (error) => {
+            client.subscribe(topic, (error, granted) => {
                 if (error) {
+                    console.error(`[${logLabel}] MQTT subscribe failed`, {
+                        error: error.message,
+                        topic,
+                    });
                     setMqttStatus('error');
                     setMqttError(error.message);
+                    return;
                 }
+
+                console.info(`[${logLabel}] MQTT subscribed`, {
+                    granted,
+                    topic,
+                });
             });
         });
 
         client.on('reconnect', () => {
+            console.warn(`[${logLabel}] MQTT WS reconnecting`, {
+                brokerUrl,
+                topic,
+            });
             setMqttStatus('connecting');
         });
 
+        client.on('offline', () => {
+            console.warn(`[${logLabel}] MQTT WS offline`, {
+                brokerUrl,
+                topic,
+            });
+        });
+
         client.on('close', () => {
+            console.warn(`[${logLabel}] MQTT WS closed`, {
+                brokerUrl,
+                topic,
+            });
             setMqttStatus('disconnected');
         });
 
         client.on('error', (error) => {
+            console.error(`[${logLabel}] MQTT WS error`, {
+                brokerUrl,
+                error: error.message,
+                topic,
+            });
             setMqttStatus('error');
             setMqttError(error.message);
         });
@@ -174,20 +219,39 @@ export function useMqttTopicData(
             const rawMessage = payload.toString();
             const parsedPayload = parseMqttPayload(rawMessage);
 
+            console.log(`[${logLabel}] MQTT message received`, {
+                messageTopic,
+                parsedPayload,
+                rawPayload: rawMessage,
+                subscribedTopic: topic,
+            });
+
             if (SHOULD_LOG_MQTT_MESSAGES) {
-                console.log(`[${logLabel}]`, {
+                console.debug(`[${logLabel}] MQTT message detail`, {
                     topic: messageTopic,
                     rawPayload: rawMessage,
                     parsedPayload,
                 });
             }
 
-            if (parsedPayload === null) return;
+            if (parsedPayload === null) {
+                console.warn(`[${logLabel}] MQTT payload ignored`, {
+                    reason: 'Payload bukan angka atau JSON yang valid',
+                    rawPayload: rawMessage,
+                });
+                return;
+            }
             if (rawMessage === lastRawMessageRef.current) {
+                console.debug(`[${logLabel}] MQTT payload ignored`, {
+                    reason: 'Payload sama dengan pesan sebelumnya',
+                });
                 return;
             }
             const now = Date.now();
             if (now - lastStateSyncAtRef.current < minUpdateIntervalMs) {
+                console.debug(`[${logLabel}] MQTT payload throttled`, {
+                    minUpdateIntervalMs,
+                });
                 return;
             }
 
@@ -199,6 +263,10 @@ export function useMqttTopicData(
         });
 
         return () => {
+            console.info(`[${logLabel}] MQTT WS disconnecting`, {
+                brokerUrl,
+                topic,
+            });
             client.end(true);
         };
     }, [

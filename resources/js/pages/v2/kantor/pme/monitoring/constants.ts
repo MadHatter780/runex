@@ -45,7 +45,7 @@ export const HOURLY_KWH_AXIS_TICKS = [
 ];
 
 export const MQTT_TOPIC_CONFIG = {
-    brokerUrl: 'wss://broker.emqx.io:8084/mqtt',
+    brokerUrl: 'ws:192.168.1.52:9001/mqtt',
     logLabel: 'MQTT kantor kwh',
 };
 export const DEFAULT_MQTT_TOPIC = 'esp32/data/kantor_kwh';
