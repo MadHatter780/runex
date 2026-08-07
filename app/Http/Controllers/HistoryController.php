@@ -24,11 +24,14 @@ class HistoryController extends Controller
             : 'jam';
         $hasDateFilter = $startDate !== '' && $endDate !== '';
         $page = max(1, (int) $request->query('page', 1));
+        $sortBy = trim((string) $request->query('sort_by', 'measured_at'));
+        $sortDir = strtolower(trim((string) $request->query('sort_dir', 'desc')));
+        $sortDir = in_array($sortDir, ['asc', 'desc'], true) ? $sortDir : 'desc';
         $tableData = null;
 
         if ($hasDateFilter && $this->isValidDateRange($startDate, $endDate)) {
             [$startAt, $endAt] = $this->resolveDateRange($startDate, $endDate);
-            $tableData = $this->buildTableData($lokasi->id, $startAt, $endAt, 12, $page);
+            $tableData = $this->buildTableData($lokasi->id, $startAt, $endAt, 12, $page, $sortBy, $sortDir);
         }
 
         return Inertia::render('v2/kantor/pme/history', [
@@ -39,6 +42,8 @@ class HistoryController extends Controller
                 'start_date' => $startDate !== '' ? $startDate : null,
                 'end_date' => $endDate !== '' ? $endDate : null,
                 'detail_level' => $detailLevel,
+                'sort_by' => $sortBy !== '' ? $sortBy : 'measured_at',
+                'sort_dir' => $sortDir,
             ],
             'showData' => $hasDateFilter,
             'tableData' => $tableData,
@@ -91,11 +96,14 @@ class HistoryController extends Controller
      *         current_page: int,
      *         last_page: int,
      *         per_page: int,
-     *         total: int
+     *         total: int,
+     *         available_dates: array<int, string>,
+     *         sort_by: string,
+     *         sort_dir: string
      *     }
      * }
      */
-    private function buildTableData(int $lokasiId, CarbonImmutable $startAt, CarbonImmutable $endAt, int $perPage, int $page): array
+    private function buildTableData(int $lokasiId, CarbonImmutable $startAt, CarbonImmutable $endAt, int $perPage, int $page, string $sortBy, string $sortDir): array
     {
         $baseQuery = $this->baseFilteredQuery($lokasiId, $startAt, $endAt);
 
@@ -110,6 +118,9 @@ class HistoryController extends Controller
             ->values()
             ->all();
 
+        $sortBy = in_array($sortBy, $columns, true) ? $sortBy : 'measured_at';
+        $sortDir = in_array($sortDir, ['asc', 'desc'], true) ? $sortDir : 'desc';
+
         $units = (clone $baseQuery)
             ->selectRaw('parameter, MAX(COALESCE(satuan, \'\')) as satuan')
             ->groupBy('parameter')
@@ -122,11 +133,67 @@ class HistoryController extends Controller
         $allTimestamps = (clone $baseQuery)
             ->select('measured_at')
             ->distinct()
-            ->orderByDesc('measured_at')
             ->pluck('measured_at')
             ->map(static fn ($measuredAt): string => (string) $measuredAt)
             ->values()
             ->all();
+        $availableDates = collect($allTimestamps)
+            ->map(static fn (string $measuredAt): string => substr($measuredAt, 0, 10))
+            ->filter(static fn (string $date): bool => preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) === 1)
+            ->unique()
+            ->sortDesc()
+            ->values()
+            ->all();
+
+        $records = (clone $baseQuery)
+            ->whereIn('parameter', $columns)
+            ->select(['measured_at', 'parameter', 'value'])
+            ->orderByDesc('measured_at')
+            ->get();
+
+        $valueMap = [];
+        foreach ($records as $record) {
+            $timeKey = (string) $record->measured_at;
+            $parameterKey = (string) $record->parameter;
+            $value = (float) $record->value;
+
+            if (
+                ! isset($valueMap[$timeKey][$parameterKey])
+                || $value > $valueMap[$timeKey][$parameterKey]
+            ) {
+                $valueMap[$timeKey][$parameterKey] = $value;
+            }
+        }
+
+        usort($allTimestamps, static function (string $leftTimestamp, string $rightTimestamp) use ($sortBy, $sortDir, $valueMap): int {
+            if ($sortBy === 'measured_at') {
+                return $sortDir === 'asc'
+                    ? strcmp($leftTimestamp, $rightTimestamp)
+                    : strcmp($rightTimestamp, $leftTimestamp);
+            }
+
+            $leftValue = $valueMap[$leftTimestamp][$sortBy] ?? null;
+            $rightValue = $valueMap[$rightTimestamp][$sortBy] ?? null;
+
+            if ($leftValue === null && $rightValue === null) {
+                return strcmp($rightTimestamp, $leftTimestamp);
+            }
+
+            if ($leftValue === null) {
+                return 1;
+            }
+
+            if ($rightValue === null) {
+                return -1;
+            }
+
+            $comparison = $leftValue <=> $rightValue;
+            if ($comparison === 0) {
+                return strcmp($rightTimestamp, $leftTimestamp);
+            }
+
+            return $sortDir === 'asc' ? $comparison : -$comparison;
+        });
 
         $total = count($allTimestamps);
         $lastPage = max(1, (int) ceil($total / $perPage));
@@ -154,29 +221,11 @@ class HistoryController extends Controller
                     'last_page' => $timestampPaginator->lastPage(),
                     'per_page' => $timestampPaginator->perPage(),
                     'total' => $timestampPaginator->total(),
+                    'available_dates' => $availableDates,
+                    'sort_by' => $sortBy,
+                    'sort_dir' => $sortDir,
                 ],
             ];
-        }
-
-        $records = (clone $baseQuery)
-            ->whereIn('measured_at', $timestamps)
-            ->whereIn('parameter', $columns)
-            ->select(['measured_at', 'parameter', 'value'])
-            ->orderByDesc('measured_at')
-            ->get();
-
-        $valueMap = [];
-        foreach ($records as $record) {
-            $timeKey = (string) $record->measured_at;
-            $parameterKey = (string) $record->parameter;
-            $value = (float) $record->value;
-
-            if (
-                ! isset($valueMap[$timeKey][$parameterKey])
-                || $value > $valueMap[$timeKey][$parameterKey]
-            ) {
-                $valueMap[$timeKey][$parameterKey] = $value;
-            }
         }
 
         $rows = collect($timestamps)->map(static function (string $timestamp) use ($columns, $valueMap): array {
@@ -200,6 +249,9 @@ class HistoryController extends Controller
                 'last_page' => $timestampPaginator->lastPage(),
                 'per_page' => $timestampPaginator->perPage(),
                 'total' => $timestampPaginator->total(),
+                'available_dates' => $availableDates,
+                'sort_by' => $sortBy,
+                'sort_dir' => $sortDir,
             ],
         ];
     }

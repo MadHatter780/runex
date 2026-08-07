@@ -3,6 +3,7 @@
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 
 uses(RefreshDatabase::class);
@@ -10,7 +11,10 @@ uses(RefreshDatabase::class);
 test('login screen can be rendered', function () {
     $response = $this->get(route('login'));
 
-    $response->assertOk();
+    $response->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('auth/login')
+        ->missing('captchaChallenge')
+        ->missing('captchaExpiresIn'));
 });
 
 test('users can authenticate using the login screen', function () {
@@ -22,7 +26,7 @@ test('users can authenticate using the login screen', function () {
     ]);
 
     $this->assertAuthenticated();
-    $response->assertRedirect(route('dashboard', absolute: false));
+    $response->assertRedirect('/home');
 });
 
 test('users with two factor enabled are redirected to two factor challenge', function () {
@@ -56,12 +60,27 @@ test('users with two factor enabled are redirected to two factor challenge', fun
 test('users can not authenticate with invalid password', function () {
     $user = User::factory()->create();
 
-    $this->post(route('login.store'), [
+    $response = $this->post(route('login.store'), [
         'email' => $user->email,
         'password' => 'wrong-password',
     ]);
 
     $this->assertGuest();
+    $response->assertSessionHasErrors([
+        'email' => 'Email atau kata sandi yang Anda masukkan salah.',
+    ]);
+});
+
+test('users can not authenticate with an unknown account', function () {
+    $response = $this->post(route('login.store'), [
+        'email' => 'unknown@example.com',
+        'password' => 'password',
+    ]);
+
+    $this->assertGuest();
+    $response->assertSessionHasErrors([
+        'email' => 'Email atau kata sandi yang Anda masukkan salah.',
+    ]);
 });
 
 test('users can logout', function () {

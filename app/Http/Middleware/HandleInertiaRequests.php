@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Lokasi;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -41,8 +43,38 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            'sidebarLokasi' => fn () => $this->sidebarLokasi($request),
             'flash' => fn () => $request->session()->get('flash'),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
+    }
+
+    /**
+     * @return array<int, array{id: int, nama_lokasi: string, slug: string, has_monitoring: bool}>
+     */
+    private function sidebarLokasi(Request $request): array
+    {
+        $user = $request->user();
+
+        if (! $user instanceof User || $user->isAdministrator()) {
+            return [];
+        }
+
+        return Lokasi::query()
+            ->visibleTo($user)
+            ->whereNotNull('slug')
+            ->where('slug', '!=', '')
+            ->select(['id', 'nama_lokasi', 'slug', 'topic'])
+            ->orderBy('nama_lokasi')
+            ->limit(20)
+            ->get()
+            ->map(fn (Lokasi $lokasi): array => [
+                'id' => $lokasi->id,
+                'nama_lokasi' => $lokasi->nama_lokasi,
+                'slug' => (string) $lokasi->slug,
+                'has_monitoring' => filled($lokasi->topic),
+            ])
+            ->values()
+            ->all();
     }
 }

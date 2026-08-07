@@ -11,15 +11,11 @@ test('unverified users can login directly without email otp verification', funct
     Mail::fake();
 
     $user = User::factory()->unverified()->create();
-    $captcha = 'ABCD2345';
 
-    $response = $this
-        ->withSession(['login_captcha' => $captcha])
-        ->post(route('login.store'), [
-            'email' => $user->email,
-            'password' => 'password',
-            'captcha' => $captcha,
-        ]);
+    $response = $this->post(route('login.store'), [
+        'email' => $user->email,
+        'password' => 'password',
+    ]);
 
     $this->assertAuthenticatedAs($user);
     $response->assertRedirect(config('fortify.home'));

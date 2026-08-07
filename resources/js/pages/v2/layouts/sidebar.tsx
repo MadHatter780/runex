@@ -31,17 +31,17 @@ const SidebarItem = ({
     } ${
         item.active
             ? isDarkMode
-                ? 'bg-slate-800 font-semibold text-slate-100'
+                ? 'bg-[#202020] font-semibold text-[#f4f5f8] ring-1 ring-cyan-400/20'
                 : 'bg-slate-100 font-semibold text-slate-900'
             : isDarkMode
-              ? 'text-slate-300 hover:bg-slate-800'
+              ? 'text-[#a6adbb] hover:bg-[#181818] hover:text-[#f4f5f8]'
               : 'text-slate-600 hover:bg-slate-50'
     }`;
     const content = (
         <>
             <Icon
                 size={18}
-                className={`shrink-0 ${isDarkMode ? 'text-slate-400' : 'text-slate-500'}`}
+                className={`shrink-0 ${isDarkMode ? 'text-[#a6adbb]' : 'text-slate-500'}`}
             />
             {!collapsed && (
                 <>
@@ -50,7 +50,7 @@ const SidebarItem = ({
                         <span
                             className={`ml-auto rounded-full px-2 py-0.5 text-[11px] ${
                                 isDarkMode
-                                    ? 'bg-slate-700 text-slate-200'
+                                    ? 'bg-[#202020] text-[#d8dce3]'
                                     : 'bg-slate-200 text-slate-700'
                             }`}
                         >
@@ -66,7 +66,6 @@ const SidebarItem = ({
         return (
             <Link
                 href={item.href}
-                prefetch
                 className={itemClassName}
                 title={collapsed ? item.label : undefined}
             >
@@ -112,7 +111,7 @@ const SidebarSection = ({
         {!collapsed && (
             <p
                 className={`px-1 text-[11px] font-semibold tracking-wider uppercase ${
-                    themeMode === 'dark' ? 'text-slate-500' : 'text-slate-400'
+                    themeMode === 'dark' ? 'text-[#7f8898]' : 'text-slate-400'
                 }`}
             >
                 {section.title}
@@ -164,7 +163,7 @@ export default function Sidebar({
             <nav
                 className={`flex h-20 items-center overflow-hidden border-b px-3 ${
                     isDarkMode
-                        ? 'border-slate-700 text-slate-100'
+                        ? 'border-[#2a2a2a] bg-[#111111] text-[#f4f5f8]'
                         : 'border-slate-200 text-black'
                 } ${isCollapsed ? 'justify-center' : 'justify-between'}`}
             >
@@ -176,7 +175,7 @@ export default function Sidebar({
                         }
                         className={`rounded-md p-1 ${
                             isDarkMode
-                                ? 'hover:bg-slate-800'
+                                ? 'hover:bg-[#202020]'
                                 : 'hover:bg-slate-100'
                         }`}
                         aria-label="Expand sidebar"
@@ -196,10 +195,22 @@ export default function Sidebar({
                                 className="h-10 w-auto shrink-0"
                             />
                             <div className="min-w-0 overflow-hidden">
-                                <div className="overflow-hidden bg-gradient-to-r from-[#8A002A] via-[#56003F] to-[#1F1B8F] bg-clip-text text-2xl leading-none font-black tracking-wider text-ellipsis whitespace-nowrap text-transparent">
+                                <div
+                                    className={`overflow-hidden text-2xl leading-none font-black tracking-wider text-ellipsis whitespace-nowrap ${
+                                        isDarkMode
+                                            ? 'text-white'
+                                            : 'bg-gradient-to-r from-[#8A002A] via-[#56003F] to-[#1F1B8F] bg-clip-text text-transparent'
+                                    }`}
+                                >
                                     RUNEX
                                 </div>
-                                <p className="truncate overflow-hidden text-[8px] leading-tight font-medium tracking-[0.12em] whitespace-nowrap text-slate-500 uppercase">
+                                <p
+                                    className={`truncate overflow-hidden text-[8px] leading-tight font-medium tracking-[0.12em] whitespace-nowrap uppercase ${
+                                        isDarkMode
+                                            ? 'text-white/75'
+                                            : 'text-slate-500'
+                                    }`}
+                                >
                                     Run Better. Think Smarter.
                                 </p>
                             </div>
@@ -211,7 +222,7 @@ export default function Sidebar({
                                 onClick={() => setIsDrawerOpen(false)}
                                 className={`rounded-md border p-1 ${
                                     isDarkMode
-                                        ? 'border-slate-700 text-slate-400 hover:bg-slate-800'
+                                        ? 'border-[#2a2a2a] text-[#a6adbb] hover:border-cyan-400/40 hover:bg-[#202020] hover:text-white'
                                         : 'border-slate-200 text-slate-500 hover:bg-slate-100'
                                 }`}
                                 aria-label="Close sidebar"
@@ -228,7 +239,7 @@ export default function Sidebar({
                                 }
                                 className={`rounded-md border p-1 ${
                                     isDarkMode
-                                        ? 'border-slate-700 text-slate-400 hover:bg-slate-800'
+                                        ? 'border-[#2a2a2a] text-[#a6adbb] hover:border-cyan-400/40 hover:bg-[#202020] hover:text-white'
                                         : 'border-slate-200 text-slate-500 hover:bg-slate-100'
                                 }`}
                                 aria-label="Collapse sidebar"
@@ -272,7 +283,7 @@ export default function Sidebar({
                 <aside
                     className={`fixed inset-y-0 left-0 z-50 flex w-72 max-w-[84vw] flex-col overflow-hidden border-r shadow-2xl transition-transform duration-200 ${
                         isDarkMode
-                            ? 'border-slate-700 bg-slate-900 text-slate-100'
+                            ? 'border-[#2a2a2a] bg-[#111111] text-[#f4f5f8]'
                             : 'border-slate-200 bg-white text-slate-800'
                     } ${isDrawerOpen ? 'translate-x-0' : '-translate-x-full'}`}
                 >
@@ -286,7 +297,7 @@ export default function Sidebar({
         <aside
             className={`flex h-screen shrink-0 flex-col overflow-hidden border-r transition-all duration-200 ${
                 isDarkMode
-                    ? 'border-slate-700 bg-slate-900 text-slate-100'
+                    ? 'border-[#2a2a2a] bg-[#111111] text-[#f4f5f8] shadow-none'
                     : 'border-slate-200 bg-white text-slate-800'
             } ${sidebarCollapsed ? 'w-20' : 'w-72'}`}
         >

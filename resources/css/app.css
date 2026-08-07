@@ -135,82 +135,6 @@
     animation: login-gloss-shimmer 4.2s ease-in-out infinite;
 }
 
-@keyframes captcha-refresh-pulse {
-    0% {
-        transform: scale(1);
-        filter: saturate(1) brightness(1);
-    }
-    35% {
-        transform: scale(1.02);
-        filter: saturate(1.35) brightness(1.18);
-    }
-    100% {
-        transform: scale(1);
-        filter: saturate(1) brightness(1);
-    }
-}
-
-.captcha-refreshing {
-    animation: captcha-refresh-pulse 0.45s ease-out;
-}
-
-@keyframes captcha-progress-slide {
-    0% {
-        background-position: 0 0;
-    }
-    100% {
-        background-position: 44px 0;
-    }
-}
-
-@keyframes captcha-progress-glow {
-    0%,
-    100% {
-        box-shadow: 0 0 0 rgba(56, 189, 248, 0);
-    }
-    50% {
-        box-shadow: 0 0 14px rgba(56, 189, 248, 0.36);
-    }
-}
-
-.captcha-progress-track::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    opacity: 0.22;
-    background-image: linear-gradient(
-        120deg,
-        transparent 0%,
-        rgba(255, 255, 255, 0.45) 45%,
-        transparent 90%
-    );
-    transform: translateX(-100%);
-    animation: login-beam-pass 2.2s linear infinite;
-}
-
-.captcha-progress-fill {
-    background-size: 22px 100%;
-    background-image:
-        repeating-linear-gradient(
-            45deg,
-            rgba(255, 255, 255, 0.2) 0 7px,
-            rgba(255, 255, 255, 0) 7px 14px
-        ),
-        linear-gradient(
-            90deg,
-            rgba(103, 232, 249, 1) 0%,
-            rgba(125, 211, 252, 1) 52%,
-            rgba(253, 186, 116, 1) 100%
-        );
-    animation: captcha-progress-slide 1.1s linear infinite;
-}
-
-.captcha-progress-active {
-    animation:
-        captcha-progress-slide 0.55s linear infinite,
-        captcha-progress-glow 0.75s ease-in-out infinite;
-}
-
 @theme {
     --font-sans:
         'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
@@ -344,4 +268,30 @@
     body {
         @apply bg-background text-foreground;
     }
+}
+
+.theme-dark .v2-card-surface,
+.theme-dark [class*='dark:bg-slate-900'],
+.theme-dark [class*='dark:bg-slate-950'],
+.theme-dark [class*='dark:bg-slate-800'],
+.theme-dark [class*='dark:from-slate-950'],
+.theme-dark [class*='dark:from-slate-900'],
+.theme-dark [class*='dark:via-slate-900'],
+.theme-dark [class*='dark:to-slate-900'] {
+    background-color: #111111 !important;
+    background-image: none !important;
+}
+
+.theme-dark section[class*='bg-gradient'],
+.theme-dark div[class*='bg-gradient'][class*='dark:from-slate'],
+.theme-dark [class*='dark:from-slate'][class*='dark:to-slate'] {
+    background-color: #111111 !important;
+    background-image: none !important;
+}
+
+.theme-dark .v2-card-surface,
+.theme-dark section[class*='rounded-'],
+.theme-dark div[class*='rounded-'][class*='border'][class*='dark:bg-slate'] {
+    border-color: #2a2a2a !important;
+    box-shadow: none !important;
 }

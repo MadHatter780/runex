@@ -11,7 +11,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Facades\Schema;
 use Symfony\Component\HttpFoundation\Response;
 
 class MonitoringKwhApiController extends Controller
@@ -69,9 +68,9 @@ class MonitoringKwhApiController extends Controller
         $endDateText = trim((string) $request->query('end_date', ''));
         $detailLevel = trim((string) $request->query('detail_level', 'jam'));
 
-        if (! in_array($detailLevel, ['jam', 'hari'], true)) {
+        if (! in_array($detailLevel, ['jam', 'hari', 'menit'], true)) {
             return response()->json([
-                'message' => 'detail_level harus jam atau hari.',
+                'message' => 'detail_level harus jam, hari, atau menit.',
             ], 422);
         }
 
@@ -97,16 +96,20 @@ class MonitoringKwhApiController extends Controller
             ->where('lokasi_id', $lokasi->id)
             ->whereBetween('measured_at', [$startDate, $endDate]);
 
-        $availableParameters = (clone $baseQuery)
-            ->whereNotNull('parameter')
-            ->select('parameter')
-            ->distinct()
-            ->orderBy('parameter')
-            ->pluck('parameter')
-            ->map(static fn ($parameter): string => trim((string) $parameter))
-            ->filter(static fn (string $parameter): bool => $parameter !== '')
-            ->values()
-            ->all();
+        if ($detailLevel === 'menit') {
+            $hourText = trim((string) $request->query('hour', ''));
+
+            if (! preg_match('/^\d{1,2}$/', $hourText) || (int) $hourText < 0 || (int) $hourText > 23) {
+                return response()->json([
+                    'message' => 'hour harus angka 0 sampai 23 untuk detail menit.',
+                ], 422);
+            }
+
+            $baseQuery->whereRaw($this->resolveHistoryHourExpression().' = ?', [(int) $hourText]);
+        }
+
+        $parameterMetadata = $this->resolveParameterMetadata($baseQuery);
+        $availableParameters = $parameterMetadata['available'];
 
         $requestedParametersText = trim((string) $request->query('parameters', ''));
         $requestedParameters = $requestedParametersText === ''
@@ -117,9 +120,7 @@ class MonitoringKwhApiController extends Controller
                 ->values()
                 ->all();
 
-        $defaultParameter = in_array('kwh_total', $availableParameters, true)
-            ? 'kwh_total'
-            : ($availableParameters[0] ?? null);
+        $defaultParameter = $availableParameters[0] ?? null;
 
         $selectedParameters = collect($requestedParameters)
             ->filter(static fn (string $parameter): bool => in_array($parameter, $availableParameters, true))
@@ -136,17 +137,30 @@ class MonitoringKwhApiController extends Controller
                 'parameters' => [
                     'available' => $availableParameters,
                     'selected' => [],
+                    'units' => $parameterMetadata['units'],
                 ],
             ]);
         }
 
-        $rawRows = (clone $baseQuery)
-            ->whereIn('parameter', $selectedParameters)
-            ->selectRaw("{$bucketExpression} as {$bucketAlias}, parameter, MAX(value) as peak_value")
-            ->groupByRaw($bucketExpression)
-            ->groupBy('parameter')
-            ->orderByRaw($bucketExpression)
-            ->get();
+        if ($detailLevel === 'menit') {
+            $rawRows = (clone $baseQuery)
+                ->whereIn('parameter', $selectedParameters)
+                ->selectRaw("{$bucketExpression} as {$bucketAlias}, parameter, MAX(value) as chart_value")
+                ->groupByRaw($bucketExpression)
+                ->groupBy('parameter')
+                ->orderBy($bucketAlias)
+                ->get();
+        } else {
+            $rawRows = (clone $baseQuery)
+                ->whereIn('parameter', $selectedParameters)
+                ->selectRaw("{$bucketExpression} as {$bucketAlias}, parameter, value as chart_value, ROW_NUMBER() OVER (PARTITION BY {$bucketExpression}, parameter ORDER BY measured_at DESC, id DESC) as bucket_rank");
+
+            $rawRows = ValueSensor::query()
+                ->fromSub($rawRows->toBase(), 'ranked_history_values')
+                ->where('bucket_rank', 1)
+                ->orderBy($bucketAlias)
+                ->get();
+        }
 
         $labels = collect($rawRows)
             ->map(static fn ($row): string => (string) $row->{$bucketAlias})
@@ -158,7 +172,7 @@ class MonitoringKwhApiController extends Controller
         foreach ($rawRows as $row) {
             $label = (string) $row->{$bucketAlias};
             $parameter = (string) $row->parameter;
-            $valueMap[$label][$parameter] = (float) $row->peak_value;
+            $valueMap[$label][$parameter] = (float) $row->chart_value;
         }
 
         $chartData = collect($labels)->map(static function (string $label) use ($selectedParameters, $valueMap): array {
@@ -178,6 +192,7 @@ class MonitoringKwhApiController extends Controller
             'parameters' => [
                 'available' => $availableParameters,
                 'selected' => $selectedParameters,
+                'units' => $parameterMetadata['units'],
             ],
         ]);
     }
@@ -272,16 +287,10 @@ class MonitoringKwhApiController extends Controller
                 ->values()
                 ->all();
 
-        $availableParameters = (clone $this->baseFilteredQuery($lokasi->id, $startDate, $endDate))
-            ->whereNotNull('parameter')
-            ->select('parameter')
-            ->distinct()
-            ->orderBy('parameter')
-            ->pluck('parameter')
-            ->map(static fn ($parameter): string => trim((string) $parameter))
-            ->filter(static fn (string $parameter): bool => $parameter !== '')
-            ->values()
-            ->all();
+        $parameterMetadata = $this->resolveParameterMetadata(
+            $this->baseFilteredQuery($lokasi->id, $startDate, $endDate),
+        );
+        $availableParameters = $parameterMetadata['available'];
 
         $selectedParameters = collect($requestedParameters)
             ->filter(static fn (string $parameter): bool => in_array($parameter, $availableParameters, true))
@@ -289,10 +298,7 @@ class MonitoringKwhApiController extends Controller
             ->all();
 
         if (count($selectedParameters) === 0 && count($availableParameters) > 0) {
-            $selectedParameters = ['kwh_total'];
-            if (! in_array('kwh_total', $availableParameters, true)) {
-                $selectedParameters = [$availableParameters[0]];
-            }
+            $selectedParameters = [$availableParameters[0]];
         }
 
         $query = $this->buildExportQuery($lokasi->id, $startDate, $endDate, $selectedParameters);
@@ -388,6 +394,44 @@ class MonitoringKwhApiController extends Controller
     }
 
     /**
+     * @return array{available: array<int, string>, units: array<string, string>}
+     */
+    private function resolveParameterMetadata(Builder $baseQuery): array
+    {
+        $rows = (clone $baseQuery)
+            ->whereNotNull('parameter')
+            ->selectRaw('parameter, MAX(COALESCE(satuan, \'\')) as satuan')
+            ->groupBy('parameter')
+            ->orderBy('parameter')
+            ->get();
+
+        $availableParameters = $rows
+            ->pluck('parameter')
+            ->map(static fn ($parameter): string => trim((string) $parameter))
+            ->filter(static fn (string $parameter): bool => $parameter !== '')
+            ->values()
+            ->all();
+
+        $units = $rows
+            ->mapWithKeys(static function ($row): array {
+                $parameter = trim((string) $row->parameter);
+
+                if ($parameter === '') {
+                    return [];
+                }
+
+                return [$parameter => trim((string) $row->satuan)];
+            })
+            ->filter(static fn (string $unit): bool => $unit !== '')
+            ->all();
+
+        return [
+            'available' => $availableParameters,
+            'units' => $units,
+        ];
+    }
+
+    /**
      * @return array{
      *     columns: array<int, string>,
      *     units: array<string, string>,
@@ -404,25 +448,9 @@ class MonitoringKwhApiController extends Controller
     {
         $baseQuery = $this->baseFilteredQuery($lokasiId, $startDate, $endDate);
 
-        $columns = (clone $baseQuery)
-            ->whereNotNull('parameter')
-            ->select('parameter')
-            ->distinct()
-            ->orderBy('parameter')
-            ->pluck('parameter')
-            ->map(static fn ($parameter): string => trim((string) $parameter))
-            ->filter(static fn (string $parameter): bool => $parameter !== '')
-            ->values()
-            ->all();
-
-        $units = (clone $baseQuery)
-            ->selectRaw('parameter, MAX(COALESCE(satuan, \'\')) as satuan')
-            ->groupBy('parameter')
-            ->pluck('satuan', 'parameter')
-            ->mapWithKeys(static fn ($satuan, $parameter): array => [
-                (string) $parameter => trim((string) $satuan),
-            ])
-            ->all();
+        $parameterMetadata = $this->resolveParameterMetadata($baseQuery);
+        $columns = $parameterMetadata['available'];
+        $units = $parameterMetadata['units'];
 
         $allTimestamps = (clone $baseQuery)
             ->select('measured_at')
@@ -525,6 +553,10 @@ class MonitoringKwhApiController extends Controller
         $driverName = ValueSensor::query()->getModel()->getConnection()->getDriverName();
 
         if ($driverName === 'sqlite') {
+            if ($detailLevel === 'menit') {
+                return "strftime('%Y-%m-%d %H:%M:00', measured_at)";
+            }
+
             if ($detailLevel === 'hari') {
                 return "strftime('%Y-%m-%d', measured_at)";
             }
@@ -533,11 +565,19 @@ class MonitoringKwhApiController extends Controller
         }
 
         if ($driverName === 'pgsql') {
+            if ($detailLevel === 'menit') {
+                return "to_char(date_trunc('minute', measured_at), 'YYYY-MM-DD HH24:MI:00')";
+            }
+
             if ($detailLevel === 'hari') {
                 return "to_char(date_trunc('day', measured_at), 'YYYY-MM-DD')";
             }
 
             return "to_char(date_trunc('hour', measured_at), 'YYYY-MM-DD HH24:00:00')";
+        }
+
+        if ($detailLevel === 'menit') {
+            return "DATE_FORMAT(measured_at, '%Y-%m-%d %H:%i:00')";
         }
 
         if ($detailLevel === 'hari') {
@@ -547,33 +587,23 @@ class MonitoringKwhApiController extends Controller
         return "DATE_FORMAT(measured_at, '%Y-%m-%d %H:00:00')";
     }
 
+    private function resolveHistoryHourExpression(): string
+    {
+        $driverName = ValueSensor::query()->getModel()->getConnection()->getDriverName();
+
+        if ($driverName === 'sqlite') {
+            return "CAST(strftime('%H', measured_at) AS INTEGER)";
+        }
+
+        if ($driverName === 'pgsql') {
+            return 'EXTRACT(HOUR FROM measured_at)';
+        }
+
+        return 'HOUR(measured_at)';
+    }
+
     private function canViewLokasi(User $user, Lokasi $lokasi): bool
     {
-        if (in_array(strtolower((string) $user->role), ['admin', 'superadmin'], true)) {
-            return true;
-        }
-
-        if (
-            Schema::hasTable('lokasi_user')
-            && $lokasi->users()->whereKey($user->id)->exists()
-        ) {
-            return true;
-        }
-
-        if ((int) $lokasi->perusahaan_id <= 0) {
-            return false;
-        }
-
-        if (
-            Schema::hasTable('perusahaan_user')
-            && $user->perusahaan()
-                ->where('perusahaan.id', $lokasi->perusahaan_id)
-                ->exists()
-        ) {
-            return true;
-        }
-
-        return Schema::hasColumn('users', 'perusahaan_id')
-            && (int) ($user->perusahaan_id ?? 0) === (int) $lokasi->perusahaan_id;
+        return $user->canViewLokasi($lokasi);
     }
 }

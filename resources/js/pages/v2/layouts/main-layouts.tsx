@@ -1,6 +1,7 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
+import { useAppearance } from '@/hooks/use-appearance';
 import Navbar from '@/pages/v2/layouts/navbar';
 import { getMenuSections, notifications } from '@/pages/v2/layouts/pme-data';
 import Sidebar from '@/pages/v2/layouts/sidebar';
@@ -11,6 +12,7 @@ type MainLayoutsProps = {
     title?: string;
     optional?: string;
     headerName?: string;
+    fullscreen?: boolean;
 };
 
 type PageProps = {
@@ -20,6 +22,7 @@ type PageProps = {
 type ThemeMode = 'light' | 'dark';
 
 const THEME_STORAGE_KEY = 'pme-theme-mode';
+const SIDEBAR_COLLAPSED_STORAGE_KEY = 'pme-sidebar-collapsed';
 const DRAWER_BREAKPOINT_PX = 1024;
 
 function resolveHeaderNameFromPath(path: string): string {
@@ -41,15 +44,21 @@ export default function MainLayouts({
     title,
     headerName: headerNameProp,
     optional,
+    fullscreen = false,
 }: MainLayoutsProps) {
     const page = usePage<SharedData & PageProps>();
+    const { updateAppearance } = useAppearance();
     const userRole = page.props.auth.user?.role;
     const currentPath = page.url.split('?')[0];
     const pageHeaderName =
         page.props.headerName ?? resolveHeaderNameFromPath(currentPath);
     const headerName = headerNameProp ?? pageHeaderName;
     const pageTitle = title ?? headerName;
-    const menuSections = getMenuSections(userRole, currentPath);
+    const menuSections = getMenuSections(
+        userRole,
+        currentPath,
+        page.props.sidebarLokasi ?? [],
+    );
     const rootMenuPaths = new Set(
         menuSections.flatMap((section) =>
             section.items
@@ -62,7 +71,13 @@ export default function MainLayouts({
         ),
     );
     const showBackButton = !rootMenuPaths.has(currentPath);
-    const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+    const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+        if (typeof window === 'undefined') return false;
+        return (
+            window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) ===
+            'true'
+        );
+    });
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
     const [isDrawerMode, setIsDrawerMode] = useState(() => {
         if (typeof window === 'undefined') return false;
@@ -70,7 +85,6 @@ export default function MainLayouts({
     });
     const [showNotifications, setShowNotifications] = useState(false);
     const [isPageLoading, setIsPageLoading] = useState(false);
-    const loadingTimerRef = useRef<number | null>(null);
     const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
         if (typeof window === 'undefined') return 'light';
         const storedThemeMode = window.localStorage.getItem(THEME_STORAGE_KEY);
@@ -102,7 +116,16 @@ export default function MainLayouts({
     useEffect(() => {
         if (typeof window === 'undefined') return;
         window.localStorage.setItem(THEME_STORAGE_KEY, themeMode);
-    }, [themeMode]);
+        updateAppearance(themeMode);
+    }, [themeMode, updateAppearance]);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        window.localStorage.setItem(
+            SIDEBAR_COLLAPSED_STORAGE_KEY,
+            String(sidebarCollapsed),
+        );
+    }, [sidebarCollapsed]);
 
     useEffect(() => {
         if (typeof window === 'undefined') return;
@@ -120,13 +143,6 @@ export default function MainLayouts({
     }, []);
 
     useEffect(() => {
-        const clearLoadingTimer = () => {
-            if (loadingTimerRef.current !== null) {
-                window.clearTimeout(loadingTimerRef.current);
-                loadingTimerRef.current = null;
-            }
-        };
-
         const removeStart = router.on('start', (event) => {
             if (typeof window === 'undefined') {
                 return;
@@ -138,38 +154,29 @@ export default function MainLayouts({
             );
 
             if (targetUrl.pathname !== window.location.pathname) {
-                clearLoadingTimer();
-                // Only show loading indicator when navigation is not instant.
-                loadingTimerRef.current = window.setTimeout(() => {
-                    setIsPageLoading(true);
-                }, 140);
+                setIsPageLoading(true);
                 setShowNotifications(false);
                 setIsDrawerOpen(false);
             }
         });
 
         const removeFinish = router.on('finish', () => {
-            clearLoadingTimer();
             setIsPageLoading(false);
         });
 
         const removeError = router.on('error', () => {
-            clearLoadingTimer();
             setIsPageLoading(false);
         });
 
         const removeHttpException = router.on('httpException', () => {
-            clearLoadingTimer();
             setIsPageLoading(false);
         });
 
         const removeNetworkError = router.on('networkError', () => {
-            clearLoadingTimer();
             setIsPageLoading(false);
         });
 
         return () => {
-            clearLoadingTimer();
             removeStart();
             removeFinish();
             removeError();
@@ -184,7 +191,7 @@ export default function MainLayouts({
             <div
                 className={`flex h-screen w-screen flex-row overflow-hidden overscroll-none ${
                     isDarkMode
-                        ? 'theme-dark dark bg-slate-950 text-slate-100'
+                        ? 'theme-dark dark bg-[#090909] text-[#f4f5f8]'
                         : 'theme-light bg-slate-100 text-slate-800'
                 }`}
                 style={{ fontFamily: sfProFont }}
@@ -195,33 +202,41 @@ export default function MainLayouts({
                     </div>
                 ) : null}
 
-                <Sidebar
-                    sidebarCollapsed={sidebarCollapsed}
-                    setSidebarCollapsed={setSidebarCollapsed}
-                    menuSections={menuSections}
-                    themeMode={themeMode}
-                    isDrawerMode={isDrawerMode}
-                    isDrawerOpen={isDrawerOpen}
-                    setIsDrawerOpen={setIsDrawerOpen}
-                />
-
-                <div className="flex h-screen min-w-0 flex-1 flex-col">
-                    <Navbar
-                        headerName={headerName}
-                        showBackButton={showBackButton}
-                        showNotifications={showNotifications}
-                        setShowNotifications={setShowNotifications}
-                        notifications={notifications}
-                        unreadCount={unreadCount}
+                {!fullscreen ? (
+                    <Sidebar
+                        sidebarCollapsed={sidebarCollapsed}
+                        setSidebarCollapsed={setSidebarCollapsed}
+                        menuSections={menuSections}
                         themeMode={themeMode}
                         isDrawerMode={isDrawerMode}
-                        onOpenSidebar={() => setIsDrawerOpen(true)}
-                        onToggleTheme={() =>
-                            setThemeMode((prevMode) =>
-                                prevMode === 'dark' ? 'light' : 'dark',
-                            )
-                        }
+                        isDrawerOpen={isDrawerOpen}
+                        setIsDrawerOpen={setIsDrawerOpen}
                     />
+                ) : null}
+
+                <div
+                    className={`flex h-screen min-w-0 flex-1 flex-col ${
+                        isDarkMode ? 'bg-[#090909]' : 'bg-slate-100'
+                    }`}
+                >
+                    {!fullscreen ? (
+                        <Navbar
+                            headerName={headerName}
+                            showBackButton={showBackButton}
+                            showNotifications={showNotifications}
+                            setShowNotifications={setShowNotifications}
+                            notifications={notifications}
+                            unreadCount={unreadCount}
+                            themeMode={themeMode}
+                            isDrawerMode={isDrawerMode}
+                            onOpenSidebar={() => setIsDrawerOpen(true)}
+                            onToggleTheme={() =>
+                                setThemeMode((prevMode) =>
+                                    prevMode === 'dark' ? 'light' : 'dark',
+                                )
+                            }
+                        />
+                    ) : null}
                     <div
                         className={`flex-1 overflow-y-scroll overscroll-none [scrollbar-gutter:stable] ${optional ?? ''}`}
                         onWheelCapture={(event) => event.stopPropagation()}

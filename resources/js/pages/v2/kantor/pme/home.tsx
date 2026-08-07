@@ -1,751 +1,2139 @@
-import { Link } from '@inertiajs/react';
-import {
-    ArrowRight,
-    Bot,
-    CircleCheck,
-    ClipboardCheck,
-    Cpu,
-    Flag,
-    Gauge,
-    Layers,
-    Orbit,
-    Rocket,
-    ScrollText,
-    ShieldCheck,
-    Sparkles,
-    Target,
-    Users,
-    Workflow,
-} from 'lucide-react';
+import 'maplibre-gl/dist/maplibre-gl.css';
 
+import { Head, Link } from '@inertiajs/react';
+import {
+    Activity,
+    ChevronLeft,
+    ChevronRight,
+    Database,
+    History,
+    MapPin,
+    Maximize2,
+    Minimize2,
+    Radio,
+    RotateCcw,
+    Search,
+    Table2,
+    X,
+} from 'lucide-react';
+import maplibregl from 'maplibre-gl';
+import type { PointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import {
+    type MqttPayloadData,
+    type MqttStatus,
+    useMqttTopicData,
+} from '@/hooks/use-mqtt-current';
 import MainLayouts from '@/pages/v2/layouts/main-layouts';
 
-const runexValues = [
-    {
-        title: 'Run Better',
-        description:
-            'Proses kerja lebih rapi, lebih cepat, dan lebih percaya diri untuk operasional harian.',
-        icon: Rocket,
-        tone: 'from-cyan-500/25 via-cyan-500/10 to-transparent',
-    },
-    {
-        title: 'Think Smarter',
-        description:
-            'Keputusan berbasis insight nyata, bukan tebakan. Tim fokus ke hal yang berdampak.',
-        icon: Bot,
-        tone: 'from-fuchsia-500/25 via-violet-500/10 to-transparent',
-    },
-    {
-        title: 'Secure by Design',
-        description:
-            'Keamanan, kontrol akses, dan jejak aktivitas dibangun dari fondasi sejak awal.',
-        icon: ShieldCheck,
-        tone: 'from-emerald-500/25 via-emerald-500/10 to-transparent',
-    },
-];
+type HomeLokasi = {
+    id: number;
+    slug: string | null;
+    nama_lokasi: string;
+    deskripsi: string | null;
+    alamat: string | null;
+    is_portable: boolean;
+    koordinat_x: number | null;
+    koordinat_y: number | null;
+    topic: string | null;
+    api_link: string | null;
+    protocol: string | null;
+    perusahaan_name: string | null;
+    latest_sensor: {
+        id: number;
+        parameter: string;
+        value: number;
+        satuan: string | null;
+        measured_at: string | null;
+    } | null;
+};
 
-const runexFlows = ['Collect', 'Connect', 'Understand', 'Act', 'Improve'];
+type HomeProps = {
+    lokasi?: HomeLokasi[];
+};
 
-const runexCapabilities = [
-    {
-        title: 'Unified Monitoring Workspace',
-        description:
-            'Satu ruang kerja untuk memantau kondisi perangkat, status area, dan progres operasional tanpa berpindah konteks.',
-        icon: Gauge,
-        points: [
-            'Tampilan terstruktur per area dan per lokasi',
-            'Navigasi cepat dari ringkasan ke detail',
-            'Riwayat aktivitas untuk jejak operasional',
-        ],
-    },
-    {
-        title: 'Operational Collaboration',
-        description:
-            'Menyatukan peran admin, operator, dan PIC dalam alur kerja yang sama agar koordinasi lebih jelas.',
-        icon: Users,
-        points: [
-            'Penugasan lokasi dan tanggung jawab yang eksplisit',
-            'Pengelolaan akses berbasis role',
-            'Kolaborasi antar tim lebih konsisten',
-        ],
-    },
-    {
-        title: 'Actionable Governance',
-        description:
-            'Bukan hanya melihat data, RUNEX membantu tim menindaklanjuti temuan secara terukur dan terdokumentasi.',
-        icon: ClipboardCheck,
-        points: [
-            'Struktur proses yang mudah diaudit',
-            'Standarisasi pelaporan untuk keputusan cepat',
-            'Kontrol perubahan dan jejak pembaruan',
-        ],
-    },
-];
+type ValidLokasi = HomeLokasi & {
+    koordinat_x: number;
+    koordinat_y: number;
+};
 
-const runexUseCases = [
-    {
-        title: 'Control Room Monitoring',
-        description:
-            'Pantau status perangkat kritikal dari satu titik kendali untuk mempercepat respon dan menjaga stabilitas operasi.',
-    },
-    {
-        title: 'Area-Based Supervision',
-        description:
-            'Lihat performa per area agar eskalasi masalah, prioritas tim, dan distribusi tugas menjadi lebih objektif.',
-    },
-    {
-        title: 'Routine Operational Review',
-        description:
-            'Gunakan history dan ringkasan aktivitas untuk evaluasi harian/mingguan berbasis proses kerja nyata.',
-    },
-    {
-        title: 'Cross-Team Coordination',
-        description:
-            'Selaraskan tim lapangan dan tim pusat lewat sumber informasi yang sama untuk mengurangi miskomunikasi.',
-    },
-];
+type PanelPosition = {
+    x: number;
+    y: number;
+};
 
-const runexRoadmap = [
-    {
-        phase: 'Phase 1',
-        title: 'Platform Foundation',
-        status: 'Now',
-        description:
-            'Menata struktur workspace, role, dan standar data agar implementasi antartim konsisten sejak awal.',
-    },
-    {
-        phase: 'Phase 2',
-        title: 'Operational Rollout',
-        status: 'Next',
-        description:
-            'Ekspansi penggunaan ke lebih banyak area operasional dengan alur kerja, ownership, dan SOP yang seragam.',
-    },
-    {
-        phase: 'Phase 3',
-        title: 'Decision Intelligence',
-        status: 'Later',
-        description:
-            'Menguatkan insight operasional untuk mendukung keputusan prioritas, eskalasi, dan perbaikan berkelanjutan.',
-    },
-    {
-        phase: 'Phase 4',
-        title: 'Continuous Improvement',
-        status: 'Later',
-        description:
-            'Siklus evaluasi rutin lintas tim agar kualitas operasi terus meningkat dan adopsi tetap terjaga.',
-    },
-];
+const DETAIL_PANEL_INITIAL_POSITION: PanelPosition = {
+    x: 16,
+    y: 96,
+};
 
-const runexPrinciples = [
-    {
-        title: 'Clarity First',
-        description:
-            'Informasi harus mudah dibaca, mudah dipahami, dan langsung bisa ditindaklanjuti oleh tim.',
-        icon: ScrollText,
-    },
-    {
-        title: 'Structured by Design',
-        description:
-            'Setiap fitur dirancang agar mendukung proses kerja yang rapi, bukan menambah kompleksitas.',
-        icon: Layers,
-    },
-    {
-        title: 'Reliable Foundation',
-        description:
-            'Keandalan sistem dan ketertelusuran aktivitas menjadi fondasi agar operasional tetap konsisten.',
-        icon: Cpu,
-    },
-];
+const MQTT_PANEL_INITIAL_POSITION: PanelPosition = {
+    x: 420,
+    y: 96,
+};
 
-export default function Home(): JSX.Element {
+export default function Home({ lokasi = [] }: HomeProps) {
+    const [isFullscreen, setIsFullscreen] = useState(false);
+    const [lokasiPage, setLokasiPage] = useState(1);
+    const [lokasiSearch, setLokasiSearch] = useState('');
+    const [showLokasiTable, setShowLokasiTable] = useState(false);
+    const [selectedLokasi, setSelectedLokasi] = useState<ValidLokasi | null>(
+        null,
+    );
+    const [mqttPanelLokasi, setMqttPanelLokasi] = useState<ValidLokasi | null>(
+        null,
+    );
+    const [detailPanelPosition, setDetailPanelPosition] = useState(
+        DETAIL_PANEL_INITIAL_POSITION,
+    );
+    const [mqttPanelPosition, setMqttPanelPosition] = useState(
+        MQTT_PANEL_INITIAL_POSITION,
+    );
+    const mapContainerRef = useRef<HTMLDivElement | null>(null);
+    const detailPanelRef = useRef<HTMLDivElement | null>(null);
+    const mqttPanelRef = useRef<HTMLElement | null>(null);
+    const mapRef = useRef<maplibregl.Map | null>(null);
+    const markerRefs = useRef<maplibregl.Marker[]>([]);
+    const popupRef = useRef<maplibregl.Popup | null>(null);
+    const detailDragRef = useRef<{
+        pointerId: number;
+        startX: number;
+        startY: number;
+        originX: number;
+        originY: number;
+    } | null>(null);
+    const mqttDragRef = useRef<{
+        pointerId: number;
+        startX: number;
+        startY: number;
+        originX: number;
+        originY: number;
+    } | null>(null);
+    const mqttTopic = mqttPanelLokasi?.topic?.trim() ?? '';
+    const {
+        payloadData: mqttPayloadData,
+        rawPayload: mqttRawPayload,
+        lastUpdatedAt: mqttLastUpdatedAt,
+        mqttStatus,
+        mqttError,
+        topic: activeMqttTopic,
+    } = useMqttTopicData({
+        enabled: Boolean(mqttPanelLokasi && mqttTopic),
+        logLabel: mqttPanelLokasi
+            ? `Home lokasi ${mqttPanelLokasi.id}`
+            : 'Home lokasi',
+        minUpdateIntervalMs: 500,
+        topic: mqttTopic || undefined,
+    });
+    const mqttPayloadEntries = useMemo(
+        () => formatMqttPayloadEntries(mqttPayloadData),
+        [mqttPayloadData],
+    );
+
+    const validLokasi = useMemo<ValidLokasi[]>(
+        () =>
+            lokasi
+                .map((item) => ({
+                    ...item,
+                    koordinat_x:
+                        item.koordinat_x === null
+                            ? Number.NaN
+                            : Number(item.koordinat_x),
+                    koordinat_y:
+                        item.koordinat_y === null
+                            ? Number.NaN
+                            : Number(item.koordinat_y),
+                }))
+                .filter(
+                    (item): item is ValidLokasi =>
+                        !item.is_portable &&
+                        Number.isFinite(item.koordinat_x) &&
+                        Number.isFinite(item.koordinat_y),
+                ),
+        [lokasi],
+    );
+
+    const center = useMemo<[number, number]>(() => {
+        if (!validLokasi.length) {
+            return [110.4203, -6.9667];
+        }
+
+        const total = validLokasi.reduce(
+            (position, item) => ({
+                lng: position.lng + item.koordinat_x,
+                lat: position.lat + item.koordinat_y,
+            }),
+            { lng: 0, lat: 0 },
+        );
+
+        return [total.lng / validLokasi.length, total.lat / validLokasi.length];
+    }, [validLokasi]);
+
+    const filteredLokasi = useMemo(() => {
+        const query = lokasiSearch.trim().toLowerCase();
+
+        if (!query) {
+            return validLokasi;
+        }
+
+        return validLokasi.filter((item) =>
+            [
+                item.nama_lokasi,
+                item.perusahaan_name,
+                item.alamat,
+                item.topic,
+                item.protocol,
+                item.slug,
+                item.latest_sensor?.parameter,
+                item.latest_sensor?.satuan,
+                item.latest_sensor?.value.toString(),
+                item.latest_sensor?.measured_at,
+                formatCoordinate(item.koordinat_x),
+                formatCoordinate(item.koordinat_y),
+            ]
+                .filter(Boolean)
+                .some((value) => value?.toLowerCase().includes(query)),
+        );
+    }, [lokasiSearch, validLokasi]);
+
+    const lokasiPageSize = 5;
+    const lokasiTotalPages = Math.max(
+        1,
+        Math.ceil(filteredLokasi.length / lokasiPageSize),
+    );
+    const paginatedLokasi = useMemo(
+        () =>
+            filteredLokasi.slice(
+                (lokasiPage - 1) * lokasiPageSize,
+                lokasiPage * lokasiPageSize,
+            ),
+        [filteredLokasi, lokasiPage],
+    );
+
+    useEffect(() => {
+        if (lokasiPage > lokasiTotalPages) {
+            setLokasiPage(lokasiTotalPages);
+        }
+    }, [lokasiPage, lokasiTotalPages]);
+
+    useEffect(() => {
+        setLokasiPage(1);
+    }, [lokasiSearch]);
+
+    useEffect(() => {
+        const syncFullscreenState = () => {
+            setIsFullscreen(Boolean(document.fullscreenElement));
+        };
+
+        document.addEventListener('fullscreenchange', syncFullscreenState);
+
+        return () => {
+            document.removeEventListener(
+                'fullscreenchange',
+                syncFullscreenState,
+            );
+        };
+    }, []);
+
+    const handleToggleFullscreen = useCallback(() => {
+        if (typeof document === 'undefined') {
+            return;
+        }
+
+        if (isFullscreen) {
+            setIsFullscreen(false);
+
+            if (document.fullscreenElement) {
+                void document.exitFullscreen();
+            }
+
+            return;
+        }
+
+        setIsFullscreen(true);
+        const fullscreenRequest =
+            document.documentElement.requestFullscreen?.();
+
+        void fullscreenRequest?.catch(() => {
+            setIsFullscreen(true);
+        });
+    }, [isFullscreen]);
+
+    const handleFocusLokasi = useCallback((item: ValidLokasi) => {
+        if (!mapRef.current) {
+            return;
+        }
+
+        setSelectedLokasi(item);
+        popupRef.current?.remove();
+        mapRef.current.flyTo({
+            center: [item.koordinat_x, item.koordinat_y],
+            zoom: 14,
+            essential: true,
+        });
+    }, []);
+
+    const handleResetMap = useCallback(() => {
+        if (!mapRef.current) {
+            return;
+        }
+
+        popupRef.current?.remove();
+        setSelectedLokasi(null);
+
+        if (!validLokasi.length) {
+            mapRef.current.flyTo({
+                center,
+                zoom: 5.2,
+                essential: true,
+            });
+
+            return;
+        }
+
+        const bounds = new maplibregl.LngLatBounds();
+
+        validLokasi.forEach((item) => {
+            bounds.extend([item.koordinat_x, item.koordinat_y]);
+        });
+
+        if (!bounds.isEmpty()) {
+            mapRef.current.fitBounds(bounds, {
+                padding: 72,
+                maxZoom: 13.5,
+                duration: 500,
+            });
+        }
+    }, [center, validLokasi]);
+
+    const clampDetailPanelPosition = useCallback(
+        (position: PanelPosition): PanelPosition => {
+            const containerRect =
+                mapContainerRef.current?.getBoundingClientRect();
+            const panelRect = detailPanelRef.current?.getBoundingClientRect();
+            const margin = 12;
+
+            if (!containerRect || !panelRect) {
+                return {
+                    x: Math.max(margin, position.x),
+                    y: Math.max(margin, position.y),
+                };
+            }
+
+            const maxX = Math.max(
+                margin,
+                containerRect.width - panelRect.width - margin,
+            );
+            const maxY = Math.max(
+                margin,
+                containerRect.height - panelRect.height - margin,
+            );
+
+            return {
+                x: Math.min(Math.max(position.x, margin), maxX),
+                y: Math.min(Math.max(position.y, margin), maxY),
+            };
+        },
+        [],
+    );
+
+    const getMqttPanelInitialPosition = useCallback((): PanelPosition => {
+        const containerRect = mapContainerRef.current?.getBoundingClientRect();
+        const panelWidth =
+            mqttPanelRef.current?.getBoundingClientRect().width ?? 360;
+        const margin = 16;
+
+        if (!containerRect) {
+            return MQTT_PANEL_INITIAL_POSITION;
+        }
+
+        return {
+            x: Math.max(margin, containerRect.width - panelWidth - margin),
+            y: 96,
+        };
+    }, []);
+
+    const clampMqttPanelPosition = useCallback(
+        (position: PanelPosition): PanelPosition => {
+            const containerRect =
+                mapContainerRef.current?.getBoundingClientRect();
+            const panelRect = mqttPanelRef.current?.getBoundingClientRect();
+            const margin = 12;
+
+            if (!containerRect || !panelRect) {
+                return {
+                    x: Math.max(margin, position.x),
+                    y: Math.max(margin, position.y),
+                };
+            }
+
+            const maxX = Math.max(
+                margin,
+                containerRect.width - panelRect.width - margin,
+            );
+            const maxY = Math.max(
+                margin,
+                containerRect.height - panelRect.height - margin,
+            );
+
+            return {
+                x: Math.min(Math.max(position.x, margin), maxX),
+                y: Math.min(Math.max(position.y, margin), maxY),
+            };
+        },
+        [],
+    );
+
+    const handleDetailPanelPointerDown = useCallback(
+        (event: PointerEvent<HTMLDivElement>) => {
+            if (event.button !== 0 || !detailPanelRef.current) {
+                return;
+            }
+
+            event.preventDefault();
+            event.stopPropagation();
+            detailPanelRef.current.setPointerCapture(event.pointerId);
+            detailDragRef.current = {
+                pointerId: event.pointerId,
+                startX: event.clientX,
+                startY: event.clientY,
+                originX: detailPanelPosition.x,
+                originY: detailPanelPosition.y,
+            };
+        },
+        [detailPanelPosition],
+    );
+
+    const handleDetailPanelPointerMove = useCallback(
+        (event: PointerEvent<HTMLDivElement>) => {
+            const drag = detailDragRef.current;
+
+            if (!drag || drag.pointerId !== event.pointerId) {
+                return;
+            }
+
+            event.preventDefault();
+            event.stopPropagation();
+            setDetailPanelPosition(
+                clampDetailPanelPosition({
+                    x: drag.originX + event.clientX - drag.startX,
+                    y: drag.originY + event.clientY - drag.startY,
+                }),
+            );
+        },
+        [clampDetailPanelPosition],
+    );
+
+    const handleDetailPanelPointerEnd = useCallback(
+        (event: PointerEvent<HTMLDivElement>) => {
+            const drag = detailDragRef.current;
+
+            if (!drag || drag.pointerId !== event.pointerId) {
+                return;
+            }
+
+            if (detailPanelRef.current?.hasPointerCapture(event.pointerId)) {
+                detailPanelRef.current.releasePointerCapture(event.pointerId);
+            }
+
+            detailDragRef.current = null;
+        },
+        [],
+    );
+
+    const handleMqttPanelPointerDown = useCallback(
+        (event: PointerEvent<HTMLDivElement>) => {
+            if (event.button !== 0 || !mqttPanelRef.current) {
+                return;
+            }
+
+            event.preventDefault();
+            event.stopPropagation();
+            mqttPanelRef.current.setPointerCapture(event.pointerId);
+            mqttDragRef.current = {
+                pointerId: event.pointerId,
+                startX: event.clientX,
+                startY: event.clientY,
+                originX: mqttPanelPosition.x,
+                originY: mqttPanelPosition.y,
+            };
+        },
+        [mqttPanelPosition],
+    );
+
+    const handleMqttPanelPointerMove = useCallback(
+        (event: PointerEvent<HTMLElement>) => {
+            const drag = mqttDragRef.current;
+
+            if (!drag || drag.pointerId !== event.pointerId) {
+                return;
+            }
+
+            event.preventDefault();
+            event.stopPropagation();
+            setMqttPanelPosition(
+                clampMqttPanelPosition({
+                    x: drag.originX + event.clientX - drag.startX,
+                    y: drag.originY + event.clientY - drag.startY,
+                }),
+            );
+        },
+        [clampMqttPanelPosition],
+    );
+
+    const handleMqttPanelPointerEnd = useCallback(
+        (event: PointerEvent<HTMLElement>) => {
+            const drag = mqttDragRef.current;
+
+            if (!drag || drag.pointerId !== event.pointerId) {
+                return;
+            }
+
+            if (mqttPanelRef.current?.hasPointerCapture(event.pointerId)) {
+                mqttPanelRef.current.releasePointerCapture(event.pointerId);
+            }
+
+            mqttDragRef.current = null;
+        },
+        [],
+    );
+
+    useEffect(() => {
+        if (!mapContainerRef.current || mapRef.current) {
+            return;
+        }
+
+        const map = new maplibregl.Map({
+            container: mapContainerRef.current,
+            style: {
+                version: 8,
+                sources: {
+                    osm: {
+                        type: 'raster',
+                        tiles: [
+                            'https://a.tile.openstreetmap.org/{z}/{x}/{y}.png',
+                            'https://b.tile.openstreetmap.org/{z}/{x}/{y}.png',
+                            'https://c.tile.openstreetmap.org/{z}/{x}/{y}.png',
+                        ],
+                        tileSize: 256,
+                        attribution: '&copy; OpenStreetMap contributors',
+                    },
+                },
+                layers: [
+                    {
+                        id: 'osm-base',
+                        type: 'raster',
+                        source: 'osm',
+                    },
+                ],
+            },
+            center,
+            zoom: validLokasi.length ? 11.2 : 5.2,
+        });
+
+        map.addControl(new maplibregl.NavigationControl(), 'top-right');
+
+        popupRef.current = new maplibregl.Popup({
+            closeButton: false,
+            offset: 26,
+            className: 'home-map-popup',
+        });
+        mapRef.current = map;
+
+        const syncMarkerScale = () => {
+            updateMarkerScale(map, markerRefs.current);
+        };
+
+        map.on('zoom', syncMarkerScale);
+        map.on('zoomend', syncMarkerScale);
+
+        const resizeObserver = new ResizeObserver(() => {
+            map.resize();
+        });
+
+        resizeObserver.observe(mapContainerRef.current);
+
+        return () => {
+            resizeObserver.disconnect();
+            map.off('zoom', syncMarkerScale);
+            map.off('zoomend', syncMarkerScale);
+            markerRefs.current.forEach((marker) => marker.remove());
+            markerRefs.current = [];
+            popupRef.current?.remove();
+            popupRef.current = null;
+            map.remove();
+            mapRef.current = null;
+        };
+    }, [center, validLokasi.length]);
+
+    useEffect(() => {
+        if (!mapRef.current) {
+            return;
+        }
+
+        markerRefs.current.forEach((marker) => marker.remove());
+        markerRefs.current = [];
+
+        const map = mapRef.current;
+        const markerScale = getMarkerScale(map.getZoom()).toString();
+        const markerLabelOpacity = getMarkerLabelOpacity(
+            map.getZoom(),
+        ).toString();
+
+        validLokasi.forEach((item) => {
+            const markerElement = document.createElement('button');
+
+            markerElement.type = 'button';
+            markerElement.className = 'home-map-marker';
+            markerElement.style.setProperty('--marker-scale', markerScale);
+            markerElement.style.setProperty(
+                '--marker-label-opacity',
+                markerLabelOpacity,
+            );
+            markerElement.innerHTML = `
+                <span class="home-map-marker__halo"></span>
+                <span class="home-map-marker__core"></span>
+                <span class="home-map-marker__label">${escapeHtml(item.nama_lokasi)}</span>
+            `;
+
+            markerElement.addEventListener('click', () => {
+                if (!popupRef.current || !mapRef.current) {
+                    return;
+                }
+
+                setSelectedLokasi(item);
+                const popupContent = document.createElement('div');
+                popupContent.className = 'home-map-popup-card';
+                popupContent.innerHTML = `
+                    <div class="home-map-popup-card__eyebrow">Lokasi Monitoring</div>
+                    <h3>${escapeHtml(item.nama_lokasi)}</h3>
+                    <p>${escapeHtml(item.perusahaan_name ?? 'Tanpa perusahaan')}</p>
+                    <div class="home-map-popup-card__meta">
+                        <span>${escapeHtml((item.protocol ?? 'mqtt').toUpperCase())}</span>
+                        <span>${escapeHtml(item.topic ?? 'Topic belum diisi')}</span>
+                    </div>
+                `;
+
+                popupRef.current
+                    .setLngLat([item.koordinat_x, item.koordinat_y])
+                    .setDOMContent(popupContent)
+                    .addTo(mapRef.current);
+
+                mapRef.current.flyTo({
+                    center: [item.koordinat_x, item.koordinat_y],
+                    zoom: 14,
+                    essential: true,
+                });
+            });
+
+            const marker = new maplibregl.Marker({
+                element: markerElement,
+                anchor: 'center',
+            })
+                .setLngLat([item.koordinat_x, item.koordinat_y])
+                .addTo(mapRef.current as maplibregl.Map);
+
+            markerRefs.current.push(marker);
+        });
+
+        updateMarkerScale(mapRef.current, markerRefs.current);
+
+        const bounds = new maplibregl.LngLatBounds();
+
+        validLokasi.forEach((item) => {
+            bounds.extend([item.koordinat_x, item.koordinat_y]);
+        });
+
+        if (!bounds.isEmpty()) {
+            mapRef.current.fitBounds(bounds, {
+                padding: 72,
+                maxZoom: 13.5,
+                duration: 500,
+            });
+        }
+    }, [validLokasi]);
+
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            mapRef.current?.resize();
+        }, 80);
+
+        return () => window.clearTimeout(timer);
+    }, [isFullscreen]);
+
+    useEffect(() => {
+        if (!selectedLokasi) {
+            setMqttPanelLokasi(null);
+
+            return;
+        }
+
+        setDetailPanelPosition((position) =>
+            clampDetailPanelPosition(position),
+        );
+    }, [clampDetailPanelPosition, isFullscreen, selectedLokasi]);
+
+    useEffect(() => {
+        if (!mqttPanelLokasi) {
+            return;
+        }
+
+        setMqttPanelPosition((position) => clampMqttPanelPosition(position));
+    }, [clampMqttPanelPosition, isFullscreen, mqttPanelLokasi]);
+
     return (
-        <MainLayouts>
+        <MainLayouts
+            title="Map Monitoring"
+            headerName="Map Monitoring"
+            fullscreen={isFullscreen}
+            optional="relative z-0 overflow-hidden"
+        >
             {({ themeMode }) => {
-                const isDark = themeMode === 'dark';
+                const isDarkMode = themeMode === 'dark';
 
                 return (
-                    <main className="relative overflow-hidden p-4 sm:p-6">
-                        <div
-                            className={`pointer-events-none absolute inset-0 ${
-                                isDark
-                                    ? 'bg-[radial-gradient(1200px_420px_at_12%_-6%,rgba(14,165,233,0.16),transparent_55%),radial-gradient(960px_360px_at_88%_0%,rgba(244,114,182,0.12),transparent_52%)]'
-                                    : 'bg-[radial-gradient(1100px_420px_at_10%_-4%,rgba(14,165,233,0.10),transparent_54%),radial-gradient(860px_320px_at_86%_0%,rgba(236,72,153,0.08),transparent_50%)]'
-                            }`}
-                        />
+                    <>
+                        <Head title="Map Monitoring" />
 
-                        <section
-                            className={`runex-hero relative rounded-3xl border p-6 sm:p-8 ${
-                                isDark
-                                    ? 'border-slate-700/70 bg-slate-950/80'
-                                    : 'border-slate-200 bg-white/90'
+                        <style>{`
+                            .home-map-popup .maplibregl-popup-content {
+                                overflow: hidden;
+                                padding: 0;
+                                border: 1px solid ${isDarkMode ? '#2a2a2a' : '#dbe3ee'};
+                                border-radius: 16px;
+                                background: ${isDarkMode ? '#111111' : '#ffffff'};
+                                box-shadow: 0 18px 40px ${isDarkMode ? 'rgba(0, 0, 0, 0.45)' : 'rgba(15, 23, 42, 0.18)'};
+                            }
+
+                            .home-map-popup .maplibregl-popup-tip {
+                                border-top-color: ${isDarkMode ? '#111111' : '#ffffff'};
+                            }
+
+                            .home-map-popup-card {
+                                min-width: 240px;
+                                padding: 14px;
+                                color: ${isDarkMode ? '#f4f5f8' : '#0f172a'};
+                                font-family: ui-sans-serif, system-ui, sans-serif;
+                            }
+
+                            .home-map-popup-card__eyebrow {
+                                margin-bottom: 7px;
+                                color: #0891b2;
+                                font-size: 10px;
+                                font-weight: 800;
+                                letter-spacing: .12em;
+                                text-transform: uppercase;
+                            }
+
+                            .home-map-popup-card h3 {
+                                margin: 0;
+                                font-size: 17px;
+                                line-height: 1.2;
+                                font-weight: 800;
+                            }
+
+                            .home-map-popup-card p {
+                                margin: 5px 0 0;
+                                color: ${isDarkMode ? '#a6adbb' : '#475569'};
+                                font-size: 12px;
+                                font-weight: 600;
+                            }
+
+                            .home-map-popup-card__meta {
+                                display: grid;
+                                gap: 5px;
+                                margin-top: 12px;
+                            }
+
+                            .home-map-popup-card__meta span {
+                                overflow: hidden;
+                                border-radius: 999px;
+                                border: 1px solid ${isDarkMode ? '#2a2a2a' : '#dbe3ee'};
+                                padding: 5px 9px;
+                                color: ${isDarkMode ? '#d8dce3' : '#334155'};
+                                font-size: 11px;
+                                text-overflow: ellipsis;
+                                white-space: nowrap;
+                            }
+
+                            .home-map-marker {
+                                --marker-label-opacity: 1;
+                                --marker-scale: 1;
+                                position: relative;
+                                width: 0;
+                                height: 0;
+                                border: 0;
+                                background: transparent;
+                                cursor: pointer;
+                                transform: scale(var(--marker-scale));
+                                transform-origin: center;
+                                transition: transform 140ms ease-out;
+                            }
+
+                            .home-map-marker__core {
+                                position: absolute;
+                                top: 0;
+                                left: 0;
+                                z-index: 2;
+                                width: 18px;
+                                height: 18px;
+                                border: 3px solid #ffffff;
+                                border-radius: 999px;
+                                background: linear-gradient(135deg, #06b6d4, #2563eb);
+                                box-shadow: 0 12px 24px rgba(37, 99, 235, 0.34);
+                                transform: translate(-50%, -50%);
+                            }
+
+                            .home-map-marker__halo {
+                                position: absolute;
+                                top: 0;
+                                left: 0;
+                                width: 38px;
+                                height: 38px;
+                                border-radius: 999px;
+                                background: rgba(6, 182, 212, 0.18);
+                                transform: translate(-50%, -50%);
+                                animation: home-map-pulse 1.9s ease-out infinite;
+                            }
+
+                            .home-map-marker__label {
+                                position: absolute;
+                                top: -18px;
+                                left: 0;
+                                max-width: 150px;
+                                overflow: hidden;
+                                border: 1px solid rgba(148, 163, 184, 0.25);
+                                border-radius: 10px;
+                                background: rgba(15, 23, 42, 0.94);
+                                color: #ffffff;
+                                padding: 5px 9px;
+                                font-size: 11px;
+                                font-weight: 700;
+                                opacity: var(--marker-label-opacity);
+                                text-overflow: ellipsis;
+                                white-space: nowrap;
+                                box-shadow: 0 12px 24px rgba(2, 6, 23, 0.32);
+                                pointer-events: none;
+                                transform: translate(-50%, -100%);
+                                transition: opacity 140ms ease-out;
+                            }
+
+                            @keyframes home-map-pulse {
+                                0% {
+                                    opacity: 0.72;
+                                    transform: translate(-50%, -50%) scale(0.8);
+                                }
+
+                                100% {
+                                    opacity: 0;
+                                    transform: translate(-50%, -50%) scale(1.85);
+                                }
+                            }
+                        `}</style>
+
+                        <div
+                            className={`relative h-full min-h-0 overflow-hidden p-0 ${
+                                isDarkMode
+                                    ? 'bg-[#090909] text-[#f4f5f8]'
+                                    : 'bg-slate-100 text-slate-900'
                             }`}
                         >
-                            <div className="absolute inset-0 overflow-hidden rounded-3xl">
-                                <div className="runex-orb-left absolute top-8 left-8 h-36 w-36 rounded-full bg-cyan-400/20 blur-2xl" />
-                                <div className="runex-orb-right absolute right-16 bottom-8 h-40 w-40 rounded-full bg-fuchsia-400/15 blur-2xl" />
-                                <div className="runex-grid-mask absolute inset-0 opacity-35" />
-                            </div>
-
-                            <div className="relative grid gap-8 lg:grid-cols-[1.2fr_0.8fr]">
-                                <div className="space-y-6">
-                                    <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/35 bg-cyan-500/10 px-3 py-1 text-xs font-semibold tracking-wide text-cyan-500">
-                                        <Sparkles className="h-3.5 w-3.5" />
-                                        ABOUT RUNEX
-                                    </div>
-
-                                    <div className="max-w-3xl space-y-4">
-                                        <h1
-                                            className={`text-3xl leading-tight font-semibold sm:text-4xl lg:text-5xl ${
-                                                isDark
-                                                    ? 'text-slate-100'
-                                                    : 'text-slate-900'
-                                            }`}
-                                        >
-                                            RUNEX is not just data.
-                                            <br />
-                                            RUNEX is how teams move smarter.
-                                        </h1>
-                                        <p
-                                            className={`max-w-2xl text-base leading-relaxed sm:text-lg ${
-                                                isDark
-                                                    ? 'text-slate-300'
-                                                    : 'text-slate-600'
-                                            }`}
-                                        >
-                                            Platform yang menyatukan operasi,
-                                            monitoring, dan eksekusi dalam satu
-                                            ritme kerja modern. Dibuat untuk
-                                            bantu tim Anda bergerak lebih cepat,
-                                            lebih fokus, dan lebih konsisten.
-                                        </p>
-                                    </div>
-
-                                    <div className="flex flex-wrap items-center gap-3">
-                                        <Link
-                                            href="/management/perusahaan"
-                                            className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-400"
-                                        >
-                                            Perusahaan
-                                            <ArrowRight className="h-4 w-4" />
-                                        </Link>
-                                    </div>
-                                </div>
-
-                                <div
-                                    className={`relative rounded-2xl border p-4 ${
-                                        isDark
-                                            ? 'border-slate-700 bg-slate-900/80'
-                                            : 'border-slate-200 bg-slate-50/80'
-                                    }`}
-                                >
-                                    <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-cyan-500">
-                                        <Orbit className="h-4 w-4" />
-                                        RUNEX Flow
-                                    </div>
-
-                                    <div className="space-y-3">
-                                        {runexFlows.map((flow, index) => (
-                                            <div
-                                                key={flow}
-                                                className={`runex-flow-item relative overflow-hidden rounded-xl border px-4 py-3 ${
-                                                    isDark
-                                                        ? 'border-slate-700 bg-slate-950/70'
-                                                        : 'border-slate-200 bg-white'
-                                                }`}
-                                                style={{
-                                                    animationDelay: `${index * 120}ms`,
-                                                }}
-                                            >
-                                                <div className="runex-flow-shine absolute inset-y-0 -left-28 w-24 bg-gradient-to-r from-transparent via-cyan-400/25 to-transparent" />
-                                                <div className="relative flex items-center justify-between">
-                                                    <span
-                                                        className={`text-sm font-medium ${
-                                                            isDark
-                                                                ? 'text-slate-100'
-                                                                : 'text-slate-800'
-                                                        }`}
-                                                    >
-                                                        {flow}
-                                                    </span>
-                                                    <Workflow className="h-4 w-4 text-cyan-500" />
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            </div>
-                        </section>
-
-                        <section className="mt-6 grid gap-4 md:grid-cols-3">
-                            {runexValues.map((value, index) => {
-                                const Icon = value.icon;
-
-                                return (
-                                    <article
-                                        key={value.title}
-                                        className={`runex-value-card relative overflow-hidden rounded-2xl border p-5 ${
-                                            isDark
-                                                ? 'border-slate-700 bg-slate-950/80'
-                                                : 'border-slate-200 bg-white'
+                            {showLokasiTable ? (
+                                <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-[9998]">
+                                    <div
+                                        className={`pointer-events-auto overflow-hidden rounded-2xl border shadow-[0_20px_55px_rgba(15,23,42,0.18)] backdrop-blur-xl ${
+                                            isDarkMode
+                                                ? 'border-slate-800/90 bg-slate-950/92 text-slate-100'
+                                                : 'border-white/80 bg-white/94 text-slate-900'
                                         }`}
-                                        style={{
-                                            animationDelay: `${index * 140}ms`,
-                                        }}
                                     >
                                         <div
-                                            className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${value.tone}`}
-                                        />
-                                        <div className="relative space-y-3">
-                                            <div className="inline-flex rounded-xl bg-cyan-500/15 p-2 text-cyan-500">
-                                                <Icon className="h-5 w-5" />
-                                            </div>
-                                            <h2
-                                                className={`text-lg font-semibold ${
-                                                    isDark
-                                                        ? 'text-slate-100'
-                                                        : 'text-slate-900'
-                                                }`}
-                                            >
-                                                {value.title}
-                                            </h2>
-                                            <p
-                                                className={`text-sm leading-relaxed ${
-                                                    isDark
-                                                        ? 'text-slate-300'
-                                                        : 'text-slate-600'
-                                                }`}
-                                            >
-                                                {value.description}
-                                            </p>
-                                        </div>
-                                    </article>
-                                );
-                            })}
-                        </section>
-
-                        <section className="mt-6">
-                            <article
-                                className={`rounded-2xl border p-5 ${
-                                    isDark
-                                        ? 'border-slate-700 bg-slate-950/80'
-                                        : 'border-slate-200 bg-white'
-                                }`}
-                            >
-                                <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold tracking-wide text-amber-500">
-                                    <Flag className="h-3.5 w-3.5" />
-                                    RUNEX Roadmap
-                                </div>
-
-                                <div className="relative mt-2">
-                                    <div
-                                        className={`runex-roadmap-line pointer-events-none absolute top-5 right-[8%] left-[8%] hidden h-px xl:block ${
-                                            isDark
-                                                ? 'bg-[linear-gradient(90deg,rgba(56,189,248,0.15),rgba(56,189,248,0.65),rgba(56,189,248,0.15))]'
-                                                : 'bg-[linear-gradient(90deg,rgba(2,132,199,0.12),rgba(2,132,199,0.45),rgba(2,132,199,0.12))]'
-                                        }`}
-                                    />
-                                    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                                        {runexRoadmap.map((item, index) => (
-                                            <div
-                                                key={item.phase}
-                                                className={`runex-highlight-card runex-roadmap-card relative overflow-hidden rounded-xl border p-4 ${
-                                                    isDark
-                                                        ? 'border-slate-700 bg-slate-900/70'
-                                                        : 'border-slate-200 bg-slate-50/80'
-                                                }`}
-                                                style={{
-                                                    animationDelay: `${index * 120}ms`,
-                                                }}
-                                            >
-                                                <div className="runex-roadmap-node absolute top-4 right-4 hidden h-2.5 w-2.5 rounded-full bg-cyan-400 xl:block" />
-                                                <img
-                                                    src="/runex.svg"
-                                                    alt=""
-                                                    aria-hidden="true"
-                                                    className="pointer-events-none absolute right-3 bottom-3 h-8 w-8 opacity-15"
-                                                />
-                                                <div className="mb-3 flex items-center justify-between gap-2">
-                                                    <span className="text-xs font-semibold tracking-wide text-cyan-500">
-                                                        {item.phase}
-                                                    </span>
-                                                    <span
-                                                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                                                            item.status ===
-                                                            'Now'
-                                                                ? 'bg-emerald-500/15 text-emerald-500'
-                                                                : item.status ===
-                                                                    'Next'
-                                                                  ? 'bg-amber-500/15 text-amber-500'
-                                                                  : 'bg-slate-500/15 text-slate-400'
+                                            className={`flex flex-col gap-3 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between ${
+                                                isDarkMode
+                                                    ? 'border-slate-800'
+                                                    : 'border-slate-200/80'
+                                            }`}
+                                        >
+                                            <div className="flex items-center gap-3">
+                                                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-sky-600 text-white shadow-[0_10px_24px_rgba(8,145,178,0.28)]">
+                                                    <MapPin className="h-4 w-4" />
+                                                </span>
+                                                <div>
+                                                    <p className="text-sm font-semibold">
+                                                        Tabel Titik Map
+                                                    </p>
+                                                    <p
+                                                        className={`text-xs ${
+                                                            isDarkMode
+                                                                ? 'text-slate-400'
+                                                                : 'text-slate-500'
                                                         }`}
                                                     >
-                                                        <Target className="h-3 w-3" />
-                                                        {item.status}
-                                                    </span>
+                                                        {filteredLokasi.length}{' '}
+                                                        dari{' '}
+                                                        {validLokasi.length}{' '}
+                                                        titik koordinat
+                                                    </p>
                                                 </div>
-                                                <h3
-                                                    className={`text-sm font-semibold sm:text-base ${
-                                                        isDark
-                                                            ? 'text-slate-100'
-                                                            : 'text-slate-900'
+                                            </div>
+                                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                                                <label
+                                                    className={`relative block w-full sm:w-72 ${
+                                                        isDarkMode
+                                                            ? 'text-slate-400'
+                                                            : 'text-slate-500'
                                                     }`}
                                                 >
-                                                    {item.title}
+                                                    <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+                                                    <input
+                                                        type="search"
+                                                        value={lokasiSearch}
+                                                        onChange={(event) =>
+                                                            setLokasiSearch(
+                                                                event.target
+                                                                    .value,
+                                                            )
+                                                        }
+                                                        placeholder="Cari lokasi, perusahaan, topic..."
+                                                        className={`h-9 w-full rounded-xl border py-2 pr-3 pl-9 text-xs font-medium transition outline-none ${
+                                                            isDarkMode
+                                                                ? 'border-slate-700 bg-slate-900 text-slate-100 placeholder:text-slate-500 focus:border-cyan-400/60 focus:ring-2 focus:ring-cyan-400/15'
+                                                                : 'border-slate-200 bg-white text-slate-800 placeholder:text-slate-400 focus:border-cyan-300 focus:ring-2 focus:ring-cyan-100'
+                                                        }`}
+                                                    />
+                                                </label>
+                                                <div className="flex items-center gap-2 text-xs">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setLokasiPage(
+                                                                (page) =>
+                                                                    Math.max(
+                                                                        1,
+                                                                        page -
+                                                                            1,
+                                                                    ),
+                                                            )
+                                                        }
+                                                        disabled={
+                                                            lokasiPage === 1
+                                                        }
+                                                        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                                                            isDarkMode
+                                                                ? 'border-slate-700 bg-slate-900 text-slate-200 hover:border-cyan-400/50 hover:bg-slate-800'
+                                                                : 'border-slate-200 bg-white text-slate-700 hover:border-cyan-200 hover:bg-cyan-50'
+                                                        }`}
+                                                        aria-label="Halaman sebelumnya"
+                                                    >
+                                                        <ChevronLeft className="h-4 w-4" />
+                                                    </button>
+                                                    <span
+                                                        className={`min-w-20 rounded-lg px-3 py-2 text-center font-semibold ${
+                                                            isDarkMode
+                                                                ? 'bg-slate-900 text-slate-200'
+                                                                : 'bg-slate-100 text-slate-700'
+                                                        }`}
+                                                    >
+                                                        {lokasiPage} /{' '}
+                                                        {lokasiTotalPages}
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setLokasiPage(
+                                                                (page) =>
+                                                                    Math.min(
+                                                                        lokasiTotalPages,
+                                                                        page +
+                                                                            1,
+                                                                    ),
+                                                            )
+                                                        }
+                                                        disabled={
+                                                            lokasiPage ===
+                                                            lokasiTotalPages
+                                                        }
+                                                        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                                                            isDarkMode
+                                                                ? 'border-slate-700 bg-slate-900 text-slate-200 hover:border-cyan-400/50 hover:bg-slate-800'
+                                                                : 'border-slate-200 bg-white text-slate-700 hover:border-cyan-200 hover:bg-cyan-50'
+                                                        }`}
+                                                        aria-label="Halaman berikutnya"
+                                                    >
+                                                        <ChevronRight className="h-4 w-4" />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div className="max-h-60 overflow-auto">
+                                            <table className="w-full table-fixed text-left text-xs">
+                                                <thead
+                                                    className={`sticky top-0 z-10 ${
+                                                        isDarkMode
+                                                            ? 'bg-slate-950/96 text-slate-400'
+                                                            : 'bg-slate-50/96 text-slate-500'
+                                                    }`}
+                                                >
+                                                    <tr>
+                                                        <th className="w-[28%] px-4 py-2 font-semibold">
+                                                            Lokasi
+                                                        </th>
+                                                        <th className="hidden w-[18%] px-4 py-2 font-semibold md:table-cell">
+                                                            Perusahaan
+                                                        </th>
+                                                        <th className="w-[22%] px-4 py-2 font-semibold">
+                                                            Koordinat
+                                                        </th>
+                                                        <th className="hidden w-[22%] px-4 py-2 font-semibold lg:table-cell">
+                                                            Topic
+                                                        </th>
+                                                        <th className="w-[10%] px-4 py-2 text-right font-semibold">
+                                                            Protocol
+                                                        </th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody
+                                                    className={
+                                                        isDarkMode
+                                                            ? 'divide-y divide-slate-800'
+                                                            : 'divide-y divide-slate-200'
+                                                    }
+                                                >
+                                                    {paginatedLokasi.length ? (
+                                                        paginatedLokasi.map(
+                                                            (item) => (
+                                                                <tr
+                                                                    key={
+                                                                        item.id
+                                                                    }
+                                                                    onClick={() =>
+                                                                        handleFocusLokasi(
+                                                                            item,
+                                                                        )
+                                                                    }
+                                                                    className={`cursor-pointer transition ${
+                                                                        isDarkMode
+                                                                            ? 'hover:bg-cyan-400/10'
+                                                                            : 'hover:bg-cyan-50/80'
+                                                                    }`}
+                                                                >
+                                                                    <td className="px-4 py-3">
+                                                                        <div className="truncate font-semibold">
+                                                                            {
+                                                                                item.nama_lokasi
+                                                                            }
+                                                                        </div>
+                                                                        <div
+                                                                            className={`mt-1 truncate md:hidden ${
+                                                                                isDarkMode
+                                                                                    ? 'text-slate-400'
+                                                                                    : 'text-slate-500'
+                                                                            }`}
+                                                                        >
+                                                                            {item.perusahaan_name ??
+                                                                                'Tanpa perusahaan'}
+                                                                        </div>
+                                                                    </td>
+                                                                    <td
+                                                                        className={`hidden px-4 py-3 md:table-cell ${
+                                                                            isDarkMode
+                                                                                ? 'text-slate-300'
+                                                                                : 'text-slate-600'
+                                                                        }`}
+                                                                    >
+                                                                        <div className="truncate">
+                                                                            {item.perusahaan_name ??
+                                                                                'Tanpa perusahaan'}
+                                                                        </div>
+                                                                    </td>
+                                                                    <td className="px-4 py-3 font-mono text-[11px]">
+                                                                        <div>
+                                                                            {formatCoordinate(
+                                                                                item.koordinat_y,
+                                                                            )}
+                                                                        </div>
+                                                                        <div
+                                                                            className={
+                                                                                isDarkMode
+                                                                                    ? 'text-cyan-300'
+                                                                                    : 'text-cyan-700'
+                                                                            }
+                                                                        >
+                                                                            {formatCoordinate(
+                                                                                item.koordinat_x,
+                                                                            )}
+                                                                        </div>
+                                                                    </td>
+                                                                    <td
+                                                                        className={`hidden px-4 py-3 lg:table-cell ${
+                                                                            isDarkMode
+                                                                                ? 'text-slate-400'
+                                                                                : 'text-slate-500'
+                                                                        }`}
+                                                                    >
+                                                                        <div className="truncate">
+                                                                            {item.topic ??
+                                                                                'Topic belum diisi'}
+                                                                        </div>
+                                                                    </td>
+                                                                    <td className="px-4 py-3 text-right">
+                                                                        <span
+                                                                            className={`inline-flex rounded-full px-2 py-1 text-[10px] font-bold tracking-wide uppercase ${
+                                                                                isDarkMode
+                                                                                    ? 'bg-cyan-400/10 text-cyan-200'
+                                                                                    : 'bg-cyan-50 text-cyan-700'
+                                                                            }`}
+                                                                        >
+                                                                            {item.protocol ??
+                                                                                'mqtt'}
+                                                                        </span>
+                                                                    </td>
+                                                                </tr>
+                                                            ),
+                                                        )
+                                                    ) : (
+                                                        <tr>
+                                                            <td
+                                                                colSpan={5}
+                                                                className={`px-4 py-6 text-center ${
+                                                                    isDarkMode
+                                                                        ? 'text-slate-400'
+                                                                        : 'text-slate-500'
+                                                                }`}
+                                                            >
+                                                                {lokasiSearch.trim()
+                                                                    ? 'Tidak ada titik map yang cocok dengan pencarian.'
+                                                                    : 'Belum ada titik map yang valid.'}
+                                                            </td>
+                                                        </tr>
+                                                    )}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </div>
+                            ) : null}
+                            <div className="fixed top-1/2 right-5 z-[9999] flex -translate-y-1/2 flex-col items-end gap-3">
+                                <button
+                                    type="button"
+                                    onClick={handleToggleFullscreen}
+                                    className="group relative inline-flex h-10 w-10 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400"
+                                    aria-label={
+                                        isFullscreen
+                                            ? 'Keluar dari fullscreen map'
+                                            : 'Buka fullscreen map'
+                                    }
+                                >
+                                    <span className="pointer-events-none absolute top-1/2 right-full mr-2 flex min-w-max translate-x-2 -translate-y-1/2 flex-col items-start rounded-xl border border-white/80 bg-white/96 px-3 py-2 text-left leading-none text-slate-900 opacity-0 shadow-[0_12px_30px_rgba(15,23,42,0.18)] ring-1 ring-cyan-500/10 backdrop-blur-xl transition duration-200 ease-out group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100">
+                                        <span className="text-sm font-semibold">
+                                            {isFullscreen
+                                                ? 'Exit Fullscreen'
+                                                : 'Fullscreen'}
+                                        </span>
+                                        <span className="mt-1 text-[10px] font-medium tracking-wide text-cyan-700">
+                                            Map view
+                                        </span>
+                                    </span>
+                                    <span
+                                        className={`relative z-10 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-white shadow-[0_10px_24px_rgba(8,145,178,0.32)] ring-2 transition duration-200 group-hover:shadow-[0_12px_28px_rgba(6,182,212,0.38)] ${
+                                            isDarkMode
+                                                ? 'from-cyan-300 to-blue-500 ring-cyan-300/25 group-hover:from-cyan-200 group-hover:to-cyan-500 group-hover:ring-cyan-200/45'
+                                                : 'from-cyan-400 to-sky-600 ring-cyan-700/18 group-hover:from-cyan-300 group-hover:to-cyan-500 group-hover:ring-cyan-500/30'
+                                        }`}
+                                    >
+                                        {isFullscreen ? (
+                                            <Minimize2 size={16} />
+                                        ) : (
+                                            <Maximize2 size={16} />
+                                        )}
+                                    </span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={handleResetMap}
+                                    className="group relative inline-flex h-10 w-10 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400"
+                                    aria-label="Reset tampilan map"
+                                >
+                                    <span className="pointer-events-none absolute top-1/2 right-full mr-2 flex min-w-max translate-x-2 -translate-y-1/2 flex-col items-start rounded-xl border border-white/80 bg-white/96 px-3 py-2 text-left leading-none text-slate-900 opacity-0 shadow-[0_12px_30px_rgba(15,23,42,0.18)] ring-1 ring-cyan-500/10 backdrop-blur-xl transition duration-200 ease-out group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100">
+                                        <span className="text-sm font-semibold">
+                                            Reset Map
+                                        </span>
+                                        <span className="mt-1 text-[10px] font-medium tracking-wide text-cyan-700">
+                                            Semua titik
+                                        </span>
+                                    </span>
+                                    <span
+                                        className={`relative z-10 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-white shadow-[0_10px_24px_rgba(8,145,178,0.28)] ring-2 transition duration-200 group-hover:rotate-[-35deg] group-hover:shadow-[0_12px_28px_rgba(6,182,212,0.34)] ${
+                                            isDarkMode
+                                                ? 'from-emerald-300 to-cyan-500 ring-emerald-300/25 group-hover:ring-cyan-200/45'
+                                                : 'from-emerald-400 to-cyan-600 ring-cyan-700/18 group-hover:ring-cyan-500/30'
+                                        }`}
+                                    >
+                                        <RotateCcw size={16} />
+                                    </span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setShowLokasiTable((show) => !show)
+                                    }
+                                    className="group relative inline-flex h-10 w-10 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400"
+                                    aria-pressed={showLokasiTable}
+                                    aria-label={
+                                        showLokasiTable
+                                            ? 'Sembunyikan tabel titik map'
+                                            : 'Tampilkan tabel titik map'
+                                    }
+                                >
+                                    <span className="pointer-events-none absolute top-1/2 right-full mr-2 flex min-w-max translate-x-2 -translate-y-1/2 flex-col items-start rounded-xl border border-white/80 bg-white/96 px-3 py-2 text-left leading-none text-slate-900 opacity-0 shadow-[0_12px_30px_rgba(15,23,42,0.18)] ring-1 ring-cyan-500/10 backdrop-blur-xl transition duration-200 ease-out group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100">
+                                        <span className="text-sm font-semibold">
+                                            {showLokasiTable
+                                                ? 'Hide Table'
+                                                : 'Show Table'}
+                                        </span>
+                                        <span className="mt-1 text-[10px] font-medium tracking-wide text-cyan-700">
+                                            Titik map
+                                        </span>
+                                    </span>
+                                    <span
+                                        className={`relative z-10 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-white shadow-[0_10px_24px_rgba(8,145,178,0.28)] ring-2 transition duration-200 group-hover:shadow-[0_12px_28px_rgba(6,182,212,0.34)] ${
+                                            showLokasiTable
+                                                ? 'from-sky-500 to-blue-600'
+                                                : 'from-slate-500 to-slate-700'
+                                        } ${
+                                            isDarkMode
+                                                ? 'ring-cyan-300/25 group-hover:ring-cyan-200/45'
+                                                : 'ring-cyan-700/18 group-hover:ring-cyan-500/30'
+                                        }`}
+                                    >
+                                        <Table2 size={16} />
+                                    </span>
+                                </button>
+                            </div>
+                            <section
+                                className={`relative h-full min-h-0 overflow-hidden ${isDarkMode ? 'bg-[#111111]' : 'bg-white'}`}
+                            >
+                                <div
+                                    ref={mapContainerRef}
+                                    className="h-full w-full"
+                                />
+
+                                <div
+                                    className={`pointer-events-none absolute top-4 left-4 rounded-xl border px-4 py-3 shadow-sm backdrop-blur ${
+                                        isDarkMode
+                                            ? 'border-[#2a2a2a] bg-[#111111]/92'
+                                            : 'border-slate-200 bg-white/92'
+                                    }`}
+                                >
+                                    <div className="flex items-center gap-2">
+                                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-cyan-500 text-white">
+                                            <MapPin className="h-4 w-4" />
+                                        </span>
+                                        <div>
+                                            <p className="text-sm font-semibold">
+                                                Map Monitoring
+                                            </p>
+                                            <p
+                                                className={`text-xs ${
+                                                    isDarkMode
+                                                        ? 'text-[#a6adbb]'
+                                                        : 'text-slate-500'
+                                                }`}
+                                            >
+                                                {validLokasi.length} titik
+                                                lokasi aktif
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {selectedLokasi ? (
+                                    <div
+                                        ref={detailPanelRef}
+                                        onPointerMove={
+                                            handleDetailPanelPointerMove
+                                        }
+                                        onPointerUp={
+                                            handleDetailPanelPointerEnd
+                                        }
+                                        onPointerCancel={
+                                            handleDetailPanelPointerEnd
+                                        }
+                                        style={{
+                                            left: detailPanelPosition.x,
+                                            top: detailPanelPosition.y,
+                                        }}
+                                        className={`absolute z-20 max-h-[calc(100%-1.5rem)] w-[min(380px,calc(100%-2rem))] overflow-hidden rounded-2xl border shadow-[0_20px_55px_rgba(15,23,42,0.2)] backdrop-blur-xl ${
+                                            isDarkMode
+                                                ? 'border-slate-800/90 bg-slate-950/92 text-slate-100'
+                                                : 'border-white/80 bg-white/95 text-slate-900'
+                                        }`}
+                                    >
+                                        <div
+                                            onPointerDown={
+                                                handleDetailPanelPointerDown
+                                            }
+                                            className={`flex items-start justify-between gap-3 border-b px-4 py-3 ${
+                                                isDarkMode
+                                                    ? 'cursor-grab touch-none border-slate-800 select-none active:cursor-grabbing'
+                                                    : 'cursor-grab touch-none border-slate-200/80 select-none active:cursor-grabbing'
+                                            }`}
+                                        >
+                                            <div className="min-w-0">
+                                                <p
+                                                    className={`text-[10px] font-bold tracking-[0.14em] uppercase ${
+                                                        isDarkMode
+                                                            ? 'text-cyan-300'
+                                                            : 'text-cyan-700'
+                                                    }`}
+                                                >
+                                                    Detail Titik
+                                                </p>
+                                                <h3 className="mt-1 truncate text-base font-semibold">
+                                                    {selectedLokasi.nama_lokasi}
                                                 </h3>
                                                 <p
-                                                    className={`mt-2 text-sm leading-relaxed ${
-                                                        isDark
-                                                            ? 'text-slate-300'
+                                                    className={`mt-1 truncate text-xs ${
+                                                        isDarkMode
+                                                            ? 'text-slate-400'
+                                                            : 'text-slate-500'
+                                                    }`}
+                                                >
+                                                    {selectedLokasi.perusahaan_name ??
+                                                        'Tanpa perusahaan'}
+                                                </p>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onPointerDown={(event) =>
+                                                    event.stopPropagation()
+                                                }
+                                                onClick={() =>
+                                                    setSelectedLokasi(null)
+                                                }
+                                                className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition ${
+                                                    isDarkMode
+                                                        ? 'border-slate-700 bg-slate-900 text-slate-300 hover:border-cyan-400/50 hover:bg-slate-800'
+                                                        : 'border-slate-200 bg-white text-slate-600 hover:border-cyan-200 hover:bg-cyan-50'
+                                                }`}
+                                                aria-label="Tutup detail lokasi"
+                                            >
+                                                <X className="h-4 w-4" />
+                                            </button>
+                                        </div>
+
+                                        <div className="grid max-h-[calc(100vh-15rem)] gap-3 overflow-y-auto px-4 py-4 text-xs">
+                                            <div className="grid grid-cols-3 gap-2">
+                                                <div
+                                                    className={`rounded-xl border p-3 ${
+                                                        isDarkMode
+                                                            ? 'border-slate-800 bg-slate-900/70'
+                                                            : 'border-slate-200 bg-slate-50/90'
+                                                    }`}
+                                                >
+                                                    <p
+                                                        className={`text-[10px] font-bold tracking-wide uppercase ${
+                                                            isDarkMode
+                                                                ? 'text-slate-500'
+                                                                : 'text-slate-400'
+                                                        }`}
+                                                    >
+                                                        ID
+                                                    </p>
+                                                    <p className="mt-1 font-mono text-[11px]">
+                                                        #{selectedLokasi.id}
+                                                    </p>
+                                                </div>
+                                                <div
+                                                    className={`rounded-xl border p-3 ${
+                                                        isDarkMode
+                                                            ? 'border-slate-800 bg-slate-900/70'
+                                                            : 'border-slate-200 bg-slate-50/90'
+                                                    }`}
+                                                >
+                                                    <p
+                                                        className={`text-[10px] font-bold tracking-wide uppercase ${
+                                                            isDarkMode
+                                                                ? 'text-slate-500'
+                                                                : 'text-slate-400'
+                                                        }`}
+                                                    >
+                                                        Status
+                                                    </p>
+                                                    <p
+                                                        className={`mt-1 font-semibold ${
+                                                            selectedLokasi.is_portable
+                                                                ? 'text-amber-500'
+                                                                : isDarkMode
+                                                                  ? 'text-emerald-300'
+                                                                  : 'text-emerald-600'
+                                                        }`}
+                                                    >
+                                                        {selectedLokasi.is_portable
+                                                            ? 'Portable'
+                                                            : 'Fixed'}
+                                                    </p>
+                                                </div>
+                                                <div
+                                                    className={`rounded-xl border p-3 ${
+                                                        isDarkMode
+                                                            ? 'border-slate-800 bg-slate-900/70'
+                                                            : 'border-slate-200 bg-slate-50/90'
+                                                    }`}
+                                                >
+                                                    <p
+                                                        className={`text-[10px] font-bold tracking-wide uppercase ${
+                                                            isDarkMode
+                                                                ? 'text-slate-500'
+                                                                : 'text-slate-400'
+                                                        }`}
+                                                    >
+                                                        Protocol
+                                                    </p>
+                                                    <p
+                                                        className={`mt-1 font-semibold uppercase ${
+                                                            isDarkMode
+                                                                ? 'text-cyan-200'
+                                                                : 'text-cyan-700'
+                                                        }`}
+                                                    >
+                                                        {selectedLokasi.protocol ??
+                                                            'mqtt'}
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            <div
+                                                className={`rounded-xl border p-3 ${
+                                                    selectedLokasi.latest_sensor
+                                                        ? isDarkMode
+                                                            ? 'border-emerald-400/25 bg-emerald-400/10'
+                                                            : 'border-emerald-200 bg-emerald-50/90'
+                                                        : isDarkMode
+                                                          ? 'border-amber-400/25 bg-amber-400/10'
+                                                          : 'border-amber-200 bg-amber-50/90'
+                                                }`}
+                                            >
+                                                <div className="flex items-start justify-between gap-3">
+                                                    <div>
+                                                        <p
+                                                            className={`text-[10px] font-bold tracking-wide uppercase ${
+                                                                selectedLokasi.latest_sensor
+                                                                    ? isDarkMode
+                                                                        ? 'text-emerald-200'
+                                                                        : 'text-emerald-700'
+                                                                    : isDarkMode
+                                                                      ? 'text-amber-200'
+                                                                      : 'text-amber-700'
+                                                            }`}
+                                                        >
+                                                            Last Data Sensor
+                                                        </p>
+                                                        <p className="mt-1 text-sm font-semibold">
+                                                            {selectedLokasi.latest_sensor
+                                                                ? `${selectedLokasi.latest_sensor.parameter}: ${formatSensorValue(selectedLokasi.latest_sensor.value)}${selectedLokasi.latest_sensor.satuan ? ` ${selectedLokasi.latest_sensor.satuan}` : ''}`
+                                                                : 'Belum ada data masuk'}
+                                                        </p>
+                                                    </div>
+                                                    <span
+                                                        className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${
+                                                            selectedLokasi.latest_sensor
+                                                                ? isDarkMode
+                                                                    ? 'bg-emerald-300/15 text-emerald-200'
+                                                                    : 'bg-emerald-100 text-emerald-700'
+                                                                : isDarkMode
+                                                                  ? 'bg-amber-300/15 text-amber-200'
+                                                                  : 'bg-amber-100 text-amber-700'
+                                                        }`}
+                                                    >
+                                                        {selectedLokasi.latest_sensor
+                                                            ? 'Ada Data'
+                                                            : 'Kosong'}
+                                                    </span>
+                                                </div>
+                                                <p
+                                                    className={`mt-2 text-[11px] ${
+                                                        isDarkMode
+                                                            ? 'text-slate-400'
                                                             : 'text-slate-600'
                                                     }`}
                                                 >
-                                                    {item.description}
+                                                    {selectedLokasi.latest_sensor
+                                                        ? `Waktu terakhir: ${selectedLokasi.latest_sensor.measured_at ?? 'Tidak tercatat'}`
+                                                        : 'Database belum memiliki record value_sensor untuk lokasi ini.'}
                                                 </p>
                                             </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            </article>
-                        </section>
 
-                        <section className="mt-6">
-                            <article
-                                className={`rounded-2xl border p-5 ${
-                                    isDark
-                                        ? 'border-slate-700 bg-slate-950/80'
-                                        : 'border-slate-200 bg-white'
-                                }`}
-                            >
-                                <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-fuchsia-400/30 bg-fuchsia-500/10 px-3 py-1 text-xs font-semibold tracking-wide text-fuchsia-500">
-                                    <Sparkles className="h-3.5 w-3.5" />
-                                    RUNEX Capabilities
-                                </div>
-                                <div className="grid gap-4 lg:grid-cols-3">
-                                    {runexCapabilities.map(
-                                        (capability, index) => {
-                                            const Icon = capability.icon;
-
-                                            return (
-                                                <div
-                                                    key={capability.title}
-                                                    className={`runex-highlight-card rounded-xl border p-4 ${
-                                                        isDark
-                                                            ? 'border-slate-700 bg-slate-900/70'
-                                                            : 'border-slate-200 bg-slate-50/80'
-                                                    }`}
-                                                    style={{
-                                                        animationDelay: `${index * 90}ms`,
-                                                    }}
-                                                >
-                                                    <div className="mb-3 inline-flex rounded-lg bg-cyan-500/15 p-2 text-cyan-500">
-                                                        <Icon className="h-4 w-4" />
-                                                    </div>
-                                                    <h3
-                                                        className={`text-base font-semibold ${
-                                                            isDark
-                                                                ? 'text-slate-100'
-                                                                : 'text-slate-900'
-                                                        }`}
-                                                    >
-                                                        {capability.title}
-                                                    </h3>
-                                                    <p
-                                                        className={`mt-2 text-sm leading-relaxed ${
-                                                            isDark
-                                                                ? 'text-slate-300'
-                                                                : 'text-slate-600'
-                                                        }`}
-                                                    >
-                                                        {capability.description}
-                                                    </p>
-                                                    <ul className="mt-3 space-y-1.5">
-                                                        {capability.points.map(
-                                                            (point) => (
-                                                                <li
-                                                                    key={point}
-                                                                    className={`flex items-start gap-2 text-sm ${
-                                                                        isDark
-                                                                            ? 'text-slate-300'
-                                                                            : 'text-slate-600'
-                                                                    }`}
-                                                                >
-                                                                    <CircleCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-cyan-500" />
-                                                                    <span>
-                                                                        {point}
-                                                                    </span>
-                                                                </li>
-                                                            ),
-                                                        )}
-                                                    </ul>
-                                                </div>
-                                            );
-                                        },
-                                    )}
-                                </div>
-                            </article>
-                        </section>
-
-                        <section className="mt-6 grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
-                            <article
-                                className={`rounded-2xl border p-5 ${
-                                    isDark
-                                        ? 'border-slate-700 bg-slate-950/80'
-                                        : 'border-slate-200 bg-white'
-                                }`}
-                            >
-                                <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-cyan-400/30 bg-cyan-500/10 px-3 py-1 text-xs font-semibold tracking-wide text-cyan-500">
-                                    <Workflow className="h-3.5 w-3.5" />
-                                    Operational Use-Cases
-                                </div>
-                                <div className="grid gap-3 md:grid-cols-2">
-                                    {runexUseCases.map((useCase, index) => (
-                                        <div
-                                            key={useCase.title}
-                                            className={`runex-highlight-card rounded-xl border p-4 ${
-                                                isDark
-                                                    ? 'border-slate-700 bg-slate-900/70'
-                                                    : 'border-slate-200 bg-slate-50/80'
-                                            }`}
-                                            style={{
-                                                animationDelay: `${index * 100}ms`,
-                                            }}
-                                        >
-                                            <h3
-                                                className={`text-sm font-semibold sm:text-base ${
-                                                    isDark
-                                                        ? 'text-slate-100'
-                                                        : 'text-slate-900'
-                                                }`}
-                                            >
-                                                {useCase.title}
-                                            </h3>
-                                            <p
-                                                className={`mt-2 text-sm leading-relaxed ${
-                                                    isDark
-                                                        ? 'text-slate-300'
-                                                        : 'text-slate-600'
-                                                }`}
-                                            >
-                                                {useCase.description}
-                                            </p>
-                                        </div>
-                                    ))}
-                                </div>
-                            </article>
-
-                            <article
-                                className={`rounded-2xl border p-5 ${
-                                    isDark
-                                        ? 'border-slate-700 bg-slate-950/80'
-                                        : 'border-slate-200 bg-white'
-                                }`}
-                            >
-                                <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold tracking-wide text-emerald-500">
-                                    <ShieldCheck className="h-3.5 w-3.5" />
-                                    RUNEX Principles
-                                </div>
-                                <div className="space-y-3">
-                                    {runexPrinciples.map((principle, index) => {
-                                        const Icon = principle.icon;
-
-                                        return (
                                             <div
-                                                key={principle.title}
-                                                className={`runex-highlight-card rounded-xl border p-4 ${
-                                                    isDark
-                                                        ? 'border-slate-700 bg-slate-900/70'
-                                                        : 'border-slate-200 bg-slate-50/80'
+                                                className={`rounded-xl border p-3 ${
+                                                    isDarkMode
+                                                        ? 'border-slate-800 bg-slate-900/70'
+                                                        : 'border-slate-200 bg-slate-50/90'
                                                 }`}
-                                                style={{
-                                                    animationDelay: `${index * 100}ms`,
-                                                }}
                                             >
-                                                <div className="flex items-start gap-3">
-                                                    <div className="mt-0.5 inline-flex rounded-lg bg-emerald-500/15 p-2 text-emerald-500">
-                                                        <Icon className="h-4 w-4" />
-                                                    </div>
-                                                    <div>
-                                                        <h3
-                                                            className={`text-sm font-semibold sm:text-base ${
-                                                                isDark
-                                                                    ? 'text-slate-100'
-                                                                    : 'text-slate-900'
-                                                            }`}
-                                                        >
-                                                            {principle.title}
-                                                        </h3>
-                                                        <p
-                                                            className={`mt-1.5 text-sm leading-relaxed ${
-                                                                isDark
-                                                                    ? 'text-slate-300'
-                                                                    : 'text-slate-600'
-                                                            }`}
-                                                        >
-                                                            {
-                                                                principle.description
-                                                            }
-                                                        </p>
-                                                    </div>
+                                                <p
+                                                    className={`text-[10px] font-bold tracking-wide uppercase ${
+                                                        isDarkMode
+                                                            ? 'text-slate-500'
+                                                            : 'text-slate-400'
+                                                    }`}
+                                                >
+                                                    Deskripsi
+                                                </p>
+                                                <p className="mt-1 leading-relaxed">
+                                                    {selectedLokasi.deskripsi ??
+                                                        'Deskripsi belum diisi'}
+                                                </p>
+                                            </div>
+
+                                            <div
+                                                className={`rounded-xl border p-3 ${
+                                                    isDarkMode
+                                                        ? 'border-slate-800 bg-slate-900/70'
+                                                        : 'border-slate-200 bg-slate-50/90'
+                                                }`}
+                                            >
+                                                <p
+                                                    className={`text-[10px] font-bold tracking-wide uppercase ${
+                                                        isDarkMode
+                                                            ? 'text-slate-500'
+                                                            : 'text-slate-400'
+                                                    }`}
+                                                >
+                                                    Alamat
+                                                </p>
+                                                <p className="mt-1 leading-relaxed">
+                                                    {selectedLokasi.alamat ??
+                                                        'Alamat belum diisi'}
+                                                </p>
+                                            </div>
+
+                                            <div className="grid grid-cols-2 gap-3">
+                                                <div
+                                                    className={`rounded-xl border p-3 ${
+                                                        isDarkMode
+                                                            ? 'border-slate-800 bg-slate-900/70'
+                                                            : 'border-slate-200 bg-slate-50/90'
+                                                    }`}
+                                                >
+                                                    <p
+                                                        className={`text-[10px] font-bold tracking-wide uppercase ${
+                                                            isDarkMode
+                                                                ? 'text-slate-500'
+                                                                : 'text-slate-400'
+                                                        }`}
+                                                    >
+                                                        Latitude
+                                                    </p>
+                                                    <p className="mt-1 font-mono text-[11px]">
+                                                        {formatCoordinate(
+                                                            selectedLokasi.koordinat_y,
+                                                        )}
+                                                    </p>
+                                                </div>
+                                                <div
+                                                    className={`rounded-xl border p-3 ${
+                                                        isDarkMode
+                                                            ? 'border-slate-800 bg-slate-900/70'
+                                                            : 'border-slate-200 bg-slate-50/90'
+                                                    }`}
+                                                >
+                                                    <p
+                                                        className={`text-[10px] font-bold tracking-wide uppercase ${
+                                                            isDarkMode
+                                                                ? 'text-slate-500'
+                                                                : 'text-slate-400'
+                                                        }`}
+                                                    >
+                                                        Longitude
+                                                    </p>
+                                                    <p className="mt-1 font-mono text-[11px]">
+                                                        {formatCoordinate(
+                                                            selectedLokasi.koordinat_x,
+                                                        )}
+                                                    </p>
                                                 </div>
                                             </div>
-                                        );
-                                    })}
-                                </div>
-                            </article>
-                        </section>
 
-                        <section
-                            className={`mt-6 overflow-hidden rounded-2xl border ${
-                                isDark
-                                    ? 'border-slate-700 bg-slate-950/80'
-                                    : 'border-slate-200 bg-white'
-                            }`}
-                        >
-                            <div className="runex-marquee flex py-3 whitespace-nowrap">
-                                {Array.from({ length: 2 }).map((_, row) => (
-                                    <div
-                                        key={`marquee-row-${row}`}
-                                        className="mx-6 inline-flex items-center gap-8 text-sm"
-                                    >
-                                        <span className="text-cyan-500">
-                                            RUNEX
-                                        </span>
-                                        <span className="text-slate-500 dark:text-slate-400">
-                                            Operate with clarity.
-                                        </span>
-                                        <span className="text-fuchsia-500">
-                                            Monitor with confidence.
-                                        </span>
-                                        <span className="text-slate-500 dark:text-slate-400">
-                                            Execute with precision.
-                                        </span>
-                                        <span className="text-emerald-500">
-                                            Scale with consistency.
-                                        </span>
+                                            <div
+                                                className={`rounded-xl border p-3 ${
+                                                    isDarkMode
+                                                        ? 'border-slate-800 bg-slate-900/70'
+                                                        : 'border-slate-200 bg-slate-50/90'
+                                                }`}
+                                            >
+                                                <div className="flex items-center justify-between gap-3">
+                                                    <p
+                                                        className={`text-[10px] font-bold tracking-wide uppercase ${
+                                                            isDarkMode
+                                                                ? 'text-slate-500'
+                                                                : 'text-slate-400'
+                                                        }`}
+                                                    >
+                                                        Topic
+                                                    </p>
+                                                    <span
+                                                        className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${
+                                                            isDarkMode
+                                                                ? 'bg-cyan-400/10 text-cyan-200'
+                                                                : 'bg-cyan-50 text-cyan-700'
+                                                        }`}
+                                                    >
+                                                        {selectedLokasi.protocol ??
+                                                            'mqtt'}
+                                                    </span>
+                                                </div>
+                                                <p className="mt-2 truncate font-mono text-[11px]">
+                                                    {selectedLokasi.topic ??
+                                                        'Topic belum diisi'}
+                                                </p>
+                                            </div>
+
+                                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                                <div
+                                                    className={`rounded-xl border p-3 ${
+                                                        isDarkMode
+                                                            ? 'border-slate-800 bg-slate-900/70'
+                                                            : 'border-slate-200 bg-slate-50/90'
+                                                    }`}
+                                                >
+                                                    <p
+                                                        className={`text-[10px] font-bold tracking-wide uppercase ${
+                                                            isDarkMode
+                                                                ? 'text-slate-500'
+                                                                : 'text-slate-400'
+                                                        }`}
+                                                    >
+                                                        Slug
+                                                    </p>
+                                                    <p className="mt-1 truncate font-mono text-[11px]">
+                                                        {selectedLokasi.slug ??
+                                                            'Slug belum diisi'}
+                                                    </p>
+                                                </div>
+                                                <div
+                                                    className={`rounded-xl border p-3 ${
+                                                        isDarkMode
+                                                            ? 'border-slate-800 bg-slate-900/70'
+                                                            : 'border-slate-200 bg-slate-50/90'
+                                                    }`}
+                                                >
+                                                    <p
+                                                        className={`text-[10px] font-bold tracking-wide uppercase ${
+                                                            isDarkMode
+                                                                ? 'text-slate-500'
+                                                                : 'text-slate-400'
+                                                        }`}
+                                                    >
+                                                        API Link
+                                                    </p>
+                                                    <p className="mt-1 truncate font-mono text-[11px]">
+                                                        {selectedLokasi.api_link ??
+                                                            'API belum diisi'}
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            <div className="grid w-full grid-cols-2 gap-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        handleFocusLokasi(
+                                                            selectedLokasi,
+                                                        )
+                                                    }
+                                                    className={`inline-flex w-full min-w-0 items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                                                        isDarkMode
+                                                            ? 'bg-cyan-400 text-slate-950 hover:bg-cyan-300'
+                                                            : 'bg-cyan-600 text-white hover:bg-cyan-500'
+                                                    }`}
+                                                >
+                                                    <MapPin className="h-4 w-4" />
+                                                    Fokus ke titik ini
+                                                </button>
+                                                {selectedLokasi.slug ? (
+                                                    <>
+                                                        <Link
+                                                            href={`/monitoring/${selectedLokasi.slug}`}
+                                                            className={`inline-flex w-full min-w-0 items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                                                                isDarkMode
+                                                                    ? 'bg-emerald-400 text-slate-950 hover:bg-emerald-300'
+                                                                    : 'bg-emerald-600 text-white hover:bg-emerald-500'
+                                                            }`}
+                                                        >
+                                                            <Activity className="h-4 w-4" />
+                                                            Dashboard
+                                                        </Link>
+                                                        <Link
+                                                            href={`/history/${selectedLokasi.slug}`}
+                                                            className={`inline-flex w-full min-w-0 items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                                                                isDarkMode
+                                                                    ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
+                                                                    : 'bg-amber-500 text-white hover:bg-amber-400'
+                                                            }`}
+                                                        >
+                                                            <History className="h-4 w-4" />
+                                                            History
+                                                        </Link>
+                                                    </>
+                                                ) : null}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setMqttPanelPosition(
+                                                            getMqttPanelInitialPosition(),
+                                                        );
+                                                        setMqttPanelLokasi(
+                                                            selectedLokasi,
+                                                        );
+                                                    }}
+                                                    className={`inline-flex w-full min-w-0 items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                                                        isDarkMode
+                                                            ? 'bg-slate-800 text-cyan-200 hover:bg-slate-700'
+                                                            : 'bg-slate-900 text-white hover:bg-slate-800'
+                                                    }`}
+                                                >
+                                                    <Radio className="h-4 w-4" />
+                                                    Panggil data MQTT
+                                                </button>
+                                            </div>
+                                        </div>
                                     </div>
-                                ))}
-                            </div>
-                        </section>
+                                ) : null}
 
-                        <style>{`
-                            .runex-grid-mask {
-                                background-image:
-                                    linear-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px),
-                                    linear-gradient(90deg, rgba(148, 163, 184, 0.12) 1px, transparent 1px);
-                                background-size: 26px 26px;
-                                mask-image: radial-gradient(circle at center, black, transparent 82%);
-                            }
+                                {mqttPanelLokasi ? (
+                                    <aside
+                                        ref={mqttPanelRef}
+                                        onPointerMove={
+                                            handleMqttPanelPointerMove
+                                        }
+                                        onPointerUp={handleMqttPanelPointerEnd}
+                                        onPointerCancel={
+                                            handleMqttPanelPointerEnd
+                                        }
+                                        style={{
+                                            left: mqttPanelPosition.x,
+                                            top: mqttPanelPosition.y,
+                                        }}
+                                        className={`absolute z-20 w-[min(360px,calc(100%-2rem))] overflow-hidden rounded-2xl border shadow-[0_20px_55px_rgba(15,23,42,0.2)] backdrop-blur-xl ${
+                                            isDarkMode
+                                                ? 'border-slate-800/90 bg-slate-950/92 text-slate-100'
+                                                : 'border-white/80 bg-white/95 text-slate-900'
+                                        }`}
+                                    >
+                                        <div
+                                            onPointerDown={
+                                                handleMqttPanelPointerDown
+                                            }
+                                            className={`flex items-start justify-between gap-3 border-b px-4 py-3 ${
+                                                isDarkMode
+                                                    ? 'cursor-grab touch-none border-slate-800 select-none active:cursor-grabbing'
+                                                    : 'cursor-grab touch-none border-slate-200/80 select-none active:cursor-grabbing'
+                                            }`}
+                                        >
+                                            <div className="min-w-0">
+                                                <p
+                                                    className={`text-[10px] font-bold tracking-[0.14em] uppercase ${
+                                                        isDarkMode
+                                                            ? 'text-cyan-300'
+                                                            : 'text-cyan-700'
+                                                    }`}
+                                                >
+                                                    Data MQTT
+                                                </p>
+                                                <h3 className="mt-1 truncate text-base font-semibold">
+                                                    {
+                                                        mqttPanelLokasi.nama_lokasi
+                                                    }
+                                                </h3>
+                                                <p
+                                                    className={`mt-1 truncate text-xs ${
+                                                        isDarkMode
+                                                            ? 'text-slate-400'
+                                                            : 'text-slate-500'
+                                                    }`}
+                                                >
+                                                    {mqttPanelLokasi.perusahaan_name ??
+                                                        'Tanpa perusahaan'}
+                                                </p>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onPointerDown={(event) =>
+                                                    event.stopPropagation()
+                                                }
+                                                onClick={() =>
+                                                    setMqttPanelLokasi(null)
+                                                }
+                                                className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition ${
+                                                    isDarkMode
+                                                        ? 'border-slate-700 bg-slate-900 text-slate-300 hover:border-cyan-400/50 hover:bg-slate-800'
+                                                        : 'border-slate-200 bg-white text-slate-600 hover:border-cyan-200 hover:bg-cyan-50'
+                                                }`}
+                                                aria-label="Tutup data MQTT"
+                                            >
+                                                <X className="h-4 w-4" />
+                                            </button>
+                                        </div>
 
-                            .runex-hero {
-                                animation: runex-rise 480ms ease-out both;
-                            }
+                                        <div className="grid max-h-[calc(100vh-15rem)] min-w-0 gap-3 overflow-x-hidden overflow-y-auto px-4 py-4 text-xs">
+                                            <div
+                                                className={`rounded-xl border p-3 ${
+                                                    isDarkMode
+                                                        ? 'border-slate-800 bg-slate-900/70'
+                                                        : 'border-slate-200 bg-slate-50/90'
+                                                }`}
+                                            >
+                                                <div className="flex items-center justify-between gap-3">
+                                                    <div className="flex items-center gap-2">
+                                                        <span
+                                                            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg ${
+                                                                mqttStatus ===
+                                                                'connected'
+                                                                    ? 'bg-emerald-500 text-white'
+                                                                    : mqttStatus ===
+                                                                        'error'
+                                                                      ? 'bg-rose-500 text-white'
+                                                                      : 'bg-amber-400 text-slate-950'
+                                                            }`}
+                                                        >
+                                                            <Radio className="h-4 w-4" />
+                                                        </span>
+                                                        <div>
+                                                            <p
+                                                                className={`text-[10px] font-bold tracking-wide uppercase ${
+                                                                    isDarkMode
+                                                                        ? 'text-slate-500'
+                                                                        : 'text-slate-400'
+                                                                }`}
+                                                            >
+                                                                Status
+                                                            </p>
+                                                            <p className="mt-1 font-semibold">
+                                                                {getMqttStatusLabel(
+                                                                    mqttStatus,
+                                                                )}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                    <span
+                                                        className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${
+                                                            mqttStatus ===
+                                                            'connected'
+                                                                ? isDarkMode
+                                                                    ? 'bg-emerald-400/10 text-emerald-200'
+                                                                    : 'bg-emerald-50 text-emerald-700'
+                                                                : mqttStatus ===
+                                                                    'error'
+                                                                  ? isDarkMode
+                                                                      ? 'bg-rose-400/10 text-rose-200'
+                                                                      : 'bg-rose-50 text-rose-700'
+                                                                  : isDarkMode
+                                                                    ? 'bg-amber-400/10 text-amber-200'
+                                                                    : 'bg-amber-50 text-amber-700'
+                                                        }`}
+                                                    >
+                                                        {mqttStatus}
+                                                    </span>
+                                                </div>
+                                            </div>
 
-                            .runex-value-card {
-                                animation: runex-rise 540ms ease-out both;
-                            }
+                                            <div
+                                                className={`rounded-xl border p-3 ${
+                                                    isDarkMode
+                                                        ? 'border-slate-800 bg-slate-900/70'
+                                                        : 'border-slate-200 bg-slate-50/90'
+                                                }`}
+                                            >
+                                                <p
+                                                    className={`text-[10px] font-bold tracking-wide uppercase ${
+                                                        isDarkMode
+                                                            ? 'text-slate-500'
+                                                            : 'text-slate-400'
+                                                    }`}
+                                                >
+                                                    Topic MQTT
+                                                </p>
+                                                <p className="mt-2 font-mono text-[11px] break-all">
+                                                    {activeMqttTopic ||
+                                                        mqttTopic ||
+                                                        'Topic belum diisi'}
+                                                </p>
+                                            </div>
 
-                            .runex-highlight-card {
-                                animation: runex-rise 520ms ease-out both;
-                            }
+                                            {mqttTopic ? (
+                                                <>
+                                                    <div
+                                                        className={`rounded-xl border p-3 ${
+                                                            isDarkMode
+                                                                ? 'border-slate-800 bg-slate-900/70'
+                                                                : 'border-slate-200 bg-slate-50/90'
+                                                        }`}
+                                                    >
+                                                        <div className="flex min-w-0 items-center justify-between gap-3">
+                                                            <div className="flex min-w-0 items-center gap-2">
+                                                                <Database className="h-4 w-4 text-cyan-500" />
+                                                                <p
+                                                                    className={`text-[10px] font-bold tracking-wide uppercase ${
+                                                                        isDarkMode
+                                                                            ? 'text-slate-500'
+                                                                            : 'text-slate-400'
+                                                                    }`}
+                                                                >
+                                                                    Payload
+                                                                    Terakhir
+                                                                </p>
+                                                            </div>
+                                                            <span
+                                                                className={`text-[10px] ${
+                                                                    isDarkMode
+                                                                        ? 'text-slate-500'
+                                                                        : 'text-slate-400'
+                                                                }`}
+                                                            >
+                                                                {mqttRawPayload
+                                                                    ? mqttLastUpdatedAt.toLocaleString(
+                                                                          'id-ID',
+                                                                      )
+                                                                    : 'Menunggu data'}
+                                                            </span>
+                                                        </div>
 
-                            .runex-flow-item {
-                                animation: runex-rise 500ms ease-out both;
-                            }
+                                                        {mqttPayloadEntries.length ? (
+                                                            <div className="mt-3 grid min-w-0 gap-2">
+                                                                {mqttPayloadEntries.map(
+                                                                    (item) => (
+                                                                        <div
+                                                                            key={
+                                                                                item.key
+                                                                            }
+                                                                            className={`grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-3 rounded-lg px-3 py-2 ${
+                                                                                isDarkMode
+                                                                                    ? 'bg-slate-950/70'
+                                                                                    : 'bg-white'
+                                                                            }`}
+                                                                        >
+                                                                            <span
+                                                                                className={`min-w-0 font-medium break-all ${
+                                                                                    isDarkMode
+                                                                                        ? 'text-slate-400'
+                                                                                        : 'text-slate-500'
+                                                                                }`}
+                                                                            >
+                                                                                {
+                                                                                    item.key
+                                                                                }
+                                                                            </span>
+                                                                            <span className="min-w-0 text-right font-mono text-[11px] font-semibold break-all">
+                                                                                {
+                                                                                    item.value
+                                                                                }
+                                                                            </span>
+                                                                        </div>
+                                                                    ),
+                                                                )}
+                                                            </div>
+                                                        ) : (
+                                                            <div
+                                                                className={`mt-3 rounded-lg px-3 py-4 text-center ${
+                                                                    isDarkMode
+                                                                        ? 'bg-slate-950/70 text-slate-400'
+                                                                        : 'bg-white text-slate-500'
+                                                                }`}
+                                                            >
+                                                                Belum ada
+                                                                payload MQTT
+                                                                masuk.
+                                                            </div>
+                                                        )}
+                                                    </div>
 
-                            .runex-flow-item:hover .runex-flow-shine {
-                                animation: runex-shine 850ms ease-out;
-                            }
+                                                    <div
+                                                        className={`rounded-xl border p-3 ${
+                                                            isDarkMode
+                                                                ? 'border-slate-800 bg-slate-900/70'
+                                                                : 'border-slate-200 bg-slate-50/90'
+                                                        }`}
+                                                    >
+                                                        <div className="flex items-center gap-2">
+                                                            <Activity className="h-4 w-4 text-cyan-500" />
+                                                            <p
+                                                                className={`text-[10px] font-bold tracking-wide uppercase ${
+                                                                    isDarkMode
+                                                                        ? 'text-slate-500'
+                                                                        : 'text-slate-400'
+                                                                }`}
+                                                            >
+                                                                Raw Message
+                                                            </p>
+                                                        </div>
+                                                        <pre
+                                                            className={`mt-3 max-h-36 min-w-0 overflow-x-hidden overflow-y-auto rounded-lg p-3 font-mono text-[11px] break-all whitespace-pre-wrap ${
+                                                                isDarkMode
+                                                                    ? 'bg-slate-950/80 text-slate-200'
+                                                                    : 'bg-white text-slate-800'
+                                                            }`}
+                                                        >
+                                                            {mqttRawPayload ??
+                                                                'Belum ada pesan.'}
+                                                        </pre>
+                                                    </div>
+                                                </>
+                                            ) : (
+                                                <div
+                                                    className={`rounded-xl border p-3 ${
+                                                        isDarkMode
+                                                            ? 'border-amber-400/30 bg-amber-400/10 text-amber-100'
+                                                            : 'border-amber-200 bg-amber-50 text-amber-800'
+                                                    }`}
+                                                >
+                                                    Lokasi ini belum punya topic
+                                                    MQTT, jadi data realtime
+                                                    belum bisa dipanggil.
+                                                </div>
+                                            )}
 
-                            .runex-orb-left {
-                                animation: runex-float-left 7s ease-in-out infinite;
-                            }
+                                            {mqttError ? (
+                                                <div
+                                                    className={`rounded-xl border p-3 ${
+                                                        isDarkMode
+                                                            ? 'border-rose-400/30 bg-rose-400/10 text-rose-100'
+                                                            : 'border-rose-200 bg-rose-50 text-rose-800'
+                                                    }`}
+                                                >
+                                                    {mqttError}
+                                                </div>
+                                            ) : null}
+                                        </div>
+                                    </aside>
+                                ) : null}
 
-                            .runex-orb-right {
-                                animation: runex-float-right 8s ease-in-out infinite;
-                            }
-
-                            .runex-marquee {
-                                animation: runex-marquee-slide 22s linear infinite;
-                            }
-
-                            .runex-roadmap-line {
-                                background-size: 180% 100%;
-                                animation: runex-roadmap-flow 5.5s linear infinite;
-                            }
-
-                            .runex-roadmap-card:hover .runex-roadmap-node {
-                                animation: runex-roadmap-pulse 1.2s ease-out infinite;
-                            }
-
-                            @keyframes runex-rise {
-                                from {
-                                    opacity: 0;
-                                    transform: translateY(14px) scale(0.992);
-                                }
-                                to {
-                                    opacity: 1;
-                                    transform: translateY(0) scale(1);
-                                }
-                            }
-
-                            @keyframes runex-shine {
-                                from {
-                                    transform: translateX(0);
-                                }
-                                to {
-                                    transform: translateX(430px);
-                                }
-                            }
-
-                            @keyframes runex-float-left {
-                                0%, 100% {
-                                    transform: translate3d(0, 0, 0);
-                                }
-                                50% {
-                                    transform: translate3d(8px, -10px, 0);
-                                }
-                            }
-
-                            @keyframes runex-float-right {
-                                0%, 100% {
-                                    transform: translate3d(0, 0, 0);
-                                }
-                                50% {
-                                    transform: translate3d(-10px, 8px, 0);
-                                }
-                            }
-
-                            @keyframes runex-marquee-slide {
-                                from {
-                                    transform: translateX(0);
-                                }
-                                to {
-                                    transform: translateX(-50%);
-                                }
-                            }
-
-                            @keyframes runex-roadmap-flow {
-                                from {
-                                    background-position: 0% 50%;
-                                }
-                                to {
-                                    background-position: 180% 50%;
-                                }
-                            }
-
-                            @keyframes runex-roadmap-pulse {
-                                0% {
-                                    box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.45);
-                                }
-                                100% {
-                                    box-shadow: 0 0 0 7px rgba(34, 211, 238, 0);
-                                }
-                            }
-
-                        `}</style>
-                    </main>
+                                {!validLokasi.length ? (
+                                    <div
+                                        className={`absolute inset-0 flex items-center justify-center px-6 text-center text-sm ${
+                                            isDarkMode
+                                                ? 'text-[#a6adbb]'
+                                                : 'text-slate-500'
+                                        }`}
+                                    >
+                                        Tidak ada koordinat lokasi yang bisa
+                                        ditampilkan di map.
+                                    </div>
+                                ) : null}
+                            </section>
+                        </div>
+                    </>
                 );
             }}
         </MainLayouts>
     );
+}
+
+function escapeHtml(value: string): string {
+    return value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
+function getMqttStatusLabel(status: MqttStatus): string {
+    if (status === 'connected') {
+        return 'Terhubung ke broker';
+    }
+
+    if (status === 'connecting') {
+        return 'Menghubungkan MQTT';
+    }
+
+    if (status === 'error') {
+        return 'Koneksi bermasalah';
+    }
+
+    return 'Belum dipanggil';
+}
+
+function formatMqttPayloadEntries(
+    payloadData: MqttPayloadData,
+): { key: string; value: string }[] {
+    if (payloadData === null) {
+        return [];
+    }
+
+    if (typeof payloadData === 'number') {
+        return [{ key: 'value', value: formatSensorValue(payloadData) }];
+    }
+
+    return Object.entries(payloadData)
+        .slice(0, 12)
+        .map(([key, value]) => ({
+            key,
+            value: formatMqttPayloadValue(value),
+        }));
+}
+
+function formatMqttPayloadValue(value: unknown): string {
+    if (value === null) {
+        return 'null';
+    }
+
+    if (typeof value === 'number') {
+        return formatSensorValue(value);
+    }
+
+    if (typeof value === 'string' || typeof value === 'boolean') {
+        return String(value);
+    }
+
+    return JSON.stringify(value);
+}
+
+function formatCoordinate(value: number): string {
+    return value.toFixed(6);
+}
+
+function formatSensorValue(value: number): string {
+    return Number.isInteger(value) ? value.toString() : value.toFixed(2);
+}
+
+function getMarkerScale(zoom: number): number {
+    if (zoom < 5.5) {
+        return 0.42;
+    }
+
+    if (zoom < 7) {
+        return 0.52;
+    }
+
+    if (zoom < 9) {
+        return 0.68;
+    }
+
+    if (zoom < 11) {
+        return 0.84;
+    }
+
+    return 1;
+}
+
+function getMarkerLabelOpacity(zoom: number): number {
+    return zoom < 9 ? 0 : 1;
+}
+
+function updateMarkerScale(
+    map: maplibregl.Map,
+    markers: maplibregl.Marker[],
+): void {
+    const scale = getMarkerScale(map.getZoom()).toString();
+    const labelOpacity = getMarkerLabelOpacity(map.getZoom()).toString();
+
+    markers.forEach((marker) => {
+        const element = marker.getElement();
+
+        element.style.setProperty('--marker-scale', scale);
+        element.style.setProperty('--marker-label-opacity', labelOpacity);
+    });
 }

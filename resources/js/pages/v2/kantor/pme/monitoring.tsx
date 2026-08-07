@@ -3,8 +3,11 @@ import {
     ArrowDownRight,
     ArrowUpRight,
     Clock,
+    Maximize2,
+    Minimize2,
     Minus,
 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import {
     Area,
     AreaChart,
@@ -62,6 +65,7 @@ export default function Monitoring({
     initialMonitoringType,
     initialHourlyKwhPeaks = [],
 }: MonitoringPageProps) {
+    const [isFullscreen, setIsFullscreen] = useState(false);
     const {
         currentMetric,
         frequencyMetric,
@@ -88,9 +92,83 @@ export default function Monitoring({
         Math.min(100, (phaseAngleDeg / 90) * 100),
     );
 
+    useEffect(() => {
+        const syncFullscreenState = () => {
+            setIsFullscreen(Boolean(document.fullscreenElement));
+        };
+
+        document.addEventListener('fullscreenchange', syncFullscreenState);
+
+        return () => {
+            document.removeEventListener(
+                'fullscreenchange',
+                syncFullscreenState,
+            );
+        };
+    }, []);
+
+    const handleToggleFullscreen = useCallback(() => {
+        if (typeof document === 'undefined') {
+            return;
+        }
+
+        if (isFullscreen) {
+            setIsFullscreen(false);
+
+            if (document.fullscreenElement) {
+                void document.exitFullscreen();
+            }
+
+            return;
+        }
+
+        setIsFullscreen(true);
+        const fullscreenRequest =
+            document.documentElement.requestFullscreen?.();
+
+        void fullscreenRequest?.catch(() => {
+            setIsFullscreen(true);
+        });
+    }, [isFullscreen]);
+
     return (
-        <MainLayouts optional="relative z-0">
-            <div className="monitoring-page px-2 pt-2 sm:px-4">
+        <MainLayouts fullscreen={isFullscreen} optional="relative z-0">
+            <div
+                className={`monitoring-page px-2 pt-2 sm:px-4 ${
+                    isFullscreen ? 'min-h-screen pb-4' : ''
+                }`}
+            >
+                <button
+                    type="button"
+                    onClick={handleToggleFullscreen}
+                    className="group fixed right-5 bottom-5 z-[9999] inline-flex items-center gap-3 rounded-full border border-slate-200/90 bg-white/95 px-3 py-2 text-sm font-semibold text-slate-800 shadow-[0_18px_48px_rgba(15,23,42,0.14)] backdrop-blur-xl transition duration-200 hover:-translate-y-0.5 hover:border-cyan-200 hover:bg-cyan-50 hover:text-slate-950 hover:shadow-[0_22px_56px_rgba(8,145,178,0.18)] dark:border-[#2f3542] dark:bg-[#181b1f]/92 dark:text-[#f4f5f8] dark:shadow-[0_18px_52px_rgba(0,0,0,0.5)] dark:hover:border-cyan-400/45 dark:hover:bg-[#20242b]"
+                    aria-label={
+                        isFullscreen
+                            ? 'Keluar dari fullscreen monitoring'
+                            : 'Buka fullscreen monitoring'
+                    }
+                    title={
+                        isFullscreen
+                            ? 'Keluar fullscreen'
+                            : 'Fullscreen monitoring'
+                    }
+                >
+                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-cyan-500 text-white shadow-lg shadow-cyan-500/25 transition group-hover:bg-cyan-600 dark:bg-cyan-400 dark:text-slate-950 dark:shadow-cyan-500/20 dark:group-hover:bg-cyan-300">
+                        {isFullscreen ? (
+                            <Minimize2 size={16} />
+                        ) : (
+                            <Maximize2 size={16} />
+                        )}
+                    </span>
+                    <span className="flex flex-col items-start pr-1 leading-none">
+                        <span>
+                            {isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+                        </span>
+                        <span className="mt-1 text-[10px] font-medium tracking-wide text-slate-500 dark:text-slate-400">
+                            Monitoring view
+                        </span>
+                    </span>
+                </button>
                 <div className="mb-2">
                     <Card
                         title="Time Lapse"
@@ -571,7 +649,7 @@ export default function Monitoring({
                                     <div className="flex min-h-[130px] w-full items-center justify-center sm:min-h-[150px]">
                                         <div className="flex w-full flex-col items-center justify-center">
                                             <div className="flex items-end justify-center gap-1">
-                                                <div className="frequency-electro-number bg-gradient-to-b from-sky-800 via-cyan-700 to-blue-700 bg-clip-text text-5xl font-semibold tracking-tight text-transparent dark:from-cyan-100 dark:via-slate-100 dark:to-slate-300 sm:text-6xl lg:text-7xl">
+                                                <div className="frequency-electro-number bg-gradient-to-b from-sky-800 via-cyan-700 to-blue-700 bg-clip-text text-5xl font-semibold tracking-tight text-transparent sm:text-6xl lg:text-7xl dark:from-cyan-100 dark:via-slate-100 dark:to-slate-300">
                                                     {frequencyDisplayValue}
                                                 </div>
                                                 <div className="mb-1 text-xs font-semibold tracking-[0.12em] text-cyan-700 uppercase dark:text-cyan-200/90">
@@ -601,7 +679,7 @@ export default function Monitoring({
                                     <div className="flex min-h-[130px] w-full items-center justify-center sm:min-h-[150px]">
                                         <div className="flex w-full flex-col items-center justify-center">
                                             <div className="flex items-end justify-center gap-1">
-                                                <div className="frequency-electro-number bg-gradient-to-b from-sky-800 via-cyan-700 to-blue-700 bg-clip-text text-5xl font-semibold tracking-tight text-transparent dark:from-cyan-100 dark:via-slate-100 dark:to-slate-300 sm:text-6xl lg:text-7xl">
+                                                <div className="frequency-electro-number bg-gradient-to-b from-sky-800 via-cyan-700 to-blue-700 bg-clip-text text-5xl font-semibold tracking-tight text-transparent sm:text-6xl lg:text-7xl dark:from-cyan-100 dark:via-slate-100 dark:to-slate-300">
                                                     {formatMetric(
                                                         powerMetric.apparentValue,
                                                     )}
@@ -632,7 +710,7 @@ export default function Monitoring({
                                     <div className="flex min-h-[130px] w-full items-center justify-center sm:min-h-[150px]">
                                         <div className="flex w-full flex-col items-center justify-center">
                                             <div className="flex items-end justify-center gap-1">
-                                                <div className="frequency-electro-number bg-gradient-to-b from-sky-800 via-cyan-700 to-blue-700 bg-clip-text text-5xl font-semibold tracking-tight text-transparent dark:from-cyan-100 dark:via-slate-100 dark:to-slate-300 sm:text-6xl lg:text-7xl">
+                                                <div className="frequency-electro-number bg-gradient-to-b from-sky-800 via-cyan-700 to-blue-700 bg-clip-text text-5xl font-semibold tracking-tight text-transparent sm:text-6xl lg:text-7xl dark:from-cyan-100 dark:via-slate-100 dark:to-slate-300">
                                                     {formatMetric(
                                                         powerMetric.activeValue,
                                                     )}
@@ -663,7 +741,7 @@ export default function Monitoring({
                                     <div className="flex min-h-[130px] w-full items-center justify-center sm:min-h-[150px]">
                                         <div className="flex w-full flex-col items-center justify-center">
                                             <div className="flex items-end justify-center gap-1">
-                                                <div className="frequency-electro-number bg-gradient-to-b from-sky-800 via-cyan-700 to-blue-700 bg-clip-text text-5xl font-semibold tracking-tight text-transparent dark:from-cyan-100 dark:via-slate-100 dark:to-slate-300 sm:text-6xl lg:text-7xl">
+                                                <div className="frequency-electro-number bg-gradient-to-b from-sky-800 via-cyan-700 to-blue-700 bg-clip-text text-5xl font-semibold tracking-tight text-transparent sm:text-6xl lg:text-7xl dark:from-cyan-100 dark:via-slate-100 dark:to-slate-300">
                                                     {formatMetric(
                                                         powerMetric.reactiveValue,
                                                     )}

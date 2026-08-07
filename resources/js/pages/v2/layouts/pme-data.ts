@@ -2,10 +2,12 @@ import {
     Activity,
     Book,
     Building2,
+    History,
     LayoutDashboard,
     LogOut,
     Map,
     MapPinned,
+    Send,
     Users,
 } from 'lucide-react';
 
@@ -15,7 +17,13 @@ import type {
     NotificationToneClass,
 } from './pme-types';
 
-type AppRole = 'superadmin' | 'admin' | 'user' | undefined;
+type AppRole = 'superadmin' | 'admin' | 'admin-pt' | 'operator' | undefined;
+type SidebarLokasiItem = {
+    id: number;
+    nama_lokasi: string;
+    slug: string;
+    has_monitoring: boolean;
+};
 
 const defaultMenuSections: MenuSection[] = [
     {
@@ -57,9 +65,15 @@ const defaultMenuSections: MenuSection[] = [
                 href: '/management/user',
             },
             {
-                label: 'Templatte List',
+                label: 'Telegram Pending',
+                icon: Send,
+                description: 'Kelola pending list pendaftaran bot Telegram.',
+                href: '/management/telegram-users',
+            },
+            {
+                label: 'Template List',
                 icon: Book,
-                description: 'Kelola operator, supervisor, dan akses user.',
+                description: 'Kelola daftar template dashboard monitoring.',
                 href: '/template/list',
             },
         ],
@@ -99,6 +113,12 @@ const superadminMenuSections: MenuSection[] = [
                 href: '/management/user',
             },
             {
+                label: 'Telegram Pending',
+                icon: Send,
+                description: 'Kelola pending list pendaftaran bot Telegram.',
+                href: '/management/telegram-users',
+            },
+            {
                 label: 'Perusahaan',
                 icon: Building2,
                 description: 'Kelola data perusahaan yang terdaftar.',
@@ -116,9 +136,71 @@ const superadminMenuSections: MenuSection[] = [
                 description: 'Kelola master tipe monitoring untuk lokasi.',
                 href: '/management/tipe-monitoring',
             },
+            {
+                label: 'Template List',
+                icon: Book,
+                description: 'Kelola daftar template dashboard monitoring.',
+                href: '/template/list',
+            },
         ],
     },
 ];
+
+const getUserMenuSections = (
+    sidebarLokasi: SidebarLokasiItem[],
+): MenuSection[] => {
+    const monitoringItems = sidebarLokasi.flatMap((lokasi) => [
+        ...(lokasi.has_monitoring
+            ? [
+                  {
+                      label: `Dashboard - ${lokasi.nama_lokasi}`,
+                      icon: Activity,
+                      description: `Dashboard monitoring ${lokasi.nama_lokasi}.`,
+                      href: `/monitoring/${lokasi.slug}`,
+                  },
+              ]
+            : []),
+        {
+            label: `History - ${lokasi.nama_lokasi}`,
+            icon: History,
+            description: `Riwayat data ${lokasi.nama_lokasi}.`,
+            href: `/history/${lokasi.slug}`,
+        },
+    ]);
+
+    return [
+        {
+            title: 'GENERAL',
+            items: [
+                {
+                    label: 'Dashboard',
+                    icon: LayoutDashboard,
+                    description: 'Ringkasan performa sistem dan status utama.',
+                    href: '/home',
+                },
+            ],
+        },
+        ...(monitoringItems.length
+            ? [
+                  {
+                      title: 'MONITORING',
+                      items: monitoringItems,
+                  },
+              ]
+            : []),
+        {
+            title: 'AKUN',
+            items: [
+                {
+                    label: 'Logout',
+                    icon: LogOut,
+                    description: 'Keluar dari akun saat ini.',
+                    action: 'logout',
+                },
+            ],
+        },
+    ];
+};
 
 const isItemActive = (href: string | undefined, currentPath: string) => {
     if (!href) {
@@ -135,9 +217,14 @@ const isItemActive = (href: string | undefined, currentPath: string) => {
 export const getMenuSections = (
     role: AppRole,
     currentPath: string,
+    sidebarLokasi: SidebarLokasiItem[] = [],
 ): MenuSection[] => {
     const sections =
-        role === 'superadmin' ? superadminMenuSections : defaultMenuSections;
+        role === 'superadmin'
+            ? superadminMenuSections
+            : role === 'admin-pt' || role === 'operator'
+              ? getUserMenuSections(sidebarLokasi)
+              : defaultMenuSections;
 
     return sections.map((section) => ({
         ...section,

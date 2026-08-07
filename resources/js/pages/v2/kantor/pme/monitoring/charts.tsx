@@ -23,6 +23,22 @@ import {
 } from './formatters';
 import type { MiniTrendChartProps, PowerTrendPoint } from './types';
 
+type PowerMetricSeriesKey = 'apparent' | 'active' | 'reactive';
+
+type PowerMetricSeriesConfig = {
+    key: PowerMetricSeriesKey;
+    accentColor: string;
+    gradientTopOpacity: number;
+    gradientBottomOpacity: number;
+    label: string;
+    unit: string;
+    description: string;
+    valueClassName: string;
+    descriptionClassName: string;
+    value: number;
+    trendData: TrendPoint[];
+};
+
 function getChartDomain(
     data: TrendPoint[],
     {
@@ -293,6 +309,7 @@ function PowerMetricTooltip({
     active,
     payload,
     label,
+    seriesConfig,
 }: {
     active?: boolean;
     payload?: Array<{
@@ -301,30 +318,29 @@ function PowerMetricTooltip({
         color?: string;
     }>;
     label?: number;
+    seriesConfig: PowerMetricSeriesConfig[];
 }) {
     if (!active || !payload?.length) return null;
 
-    const apparentValue =
-        payload.find((item) => item.dataKey === 'apparent')?.value ?? 0;
-    const activeValue =
-        payload.find((item) => item.dataKey === 'active')?.value ?? 0;
-    const reactiveValue =
-        payload.find((item) => item.dataKey === 'reactive')?.value ?? 0;
-
     return (
         <div className="min-w-36 rounded-lg border border-slate-700 bg-slate-900/95 px-2.5 py-1.5 text-xs shadow-sm">
-            <div className="flex items-center justify-between gap-3 font-medium whitespace-nowrap text-slate-100">
-                <span>Apparent:</span>
-                <span>{formatMetric(Number(apparentValue))} VA</span>
-            </div>
-            <div className="flex items-center justify-between gap-3 font-medium whitespace-nowrap text-slate-100">
-                <span>Active:</span>
-                <span>{formatMetric(Number(activeValue))} W</span>
-            </div>
-            <div className="flex items-center justify-between gap-3 font-medium whitespace-nowrap text-slate-100">
-                <span>Reactive:</span>
-                <span>{formatMetric(Number(reactiveValue))} VAR</span>
-            </div>
+            {seriesConfig.map((series) => {
+                const value =
+                    payload.find((item) => item.dataKey === series.key)
+                        ?.value ?? 0;
+
+                return (
+                    <div
+                        key={`power-tooltip-${series.key}`}
+                        className="flex items-center justify-between gap-3 font-medium whitespace-nowrap text-slate-100"
+                    >
+                        <span>{series.label}:</span>
+                        <span>
+                            {formatMetric(Number(value))} {series.unit}
+                        </span>
+                    </div>
+                );
+            })}
             {label ? (
                 <div className="text-[10px] text-slate-300">
                     {formatChartTime(label)}
@@ -424,15 +440,7 @@ export function HourlyKwhTooltip({
     );
 }
 
-export const PowerMetricRealtimeChart = memo(function PowerMetricRealtimeChart({
-    apparentValue,
-    activeValue,
-    reactiveValue,
-    apparentTrendData,
-    activeTrendData,
-    reactiveTrendData,
-    latestTimeText,
-}: {
+type SharedPowerMetricChartProps = {
     apparentValue: number;
     activeValue: number;
     reactiveValue: number;
@@ -440,7 +448,32 @@ export const PowerMetricRealtimeChart = memo(function PowerMetricRealtimeChart({
     activeTrendData: TrendPoint[];
     reactiveTrendData: TrendPoint[];
     latestTimeText: string;
-}) {
+    apparentUnit?: string;
+    activeUnit?: string;
+    reactiveUnit?: string;
+    chartHeightClassName?: string;
+};
+
+type PowerMetricChartBaseProps = SharedPowerMetricChartProps & {
+    isThreePhase?: boolean;
+    phaseUnit?: string;
+};
+
+const PowerMetricChartBase = memo(function PowerMetricChartBase({
+    apparentValue,
+    activeValue,
+    reactiveValue,
+    apparentTrendData,
+    activeTrendData,
+    reactiveTrendData,
+    latestTimeText,
+    isThreePhase = false,
+    phaseUnit = 'A',
+    apparentUnit,
+    activeUnit,
+    reactiveUnit,
+    chartHeightClassName = 'mt-2 h-[260px] w-full sm:h-[320px] xl:h-[430px]',
+}: PowerMetricChartBaseProps) {
     const apparentGradientId = useId();
     const activeGradientId = useId();
     const reactiveGradientId = useId();
@@ -448,20 +481,6 @@ export const PowerMetricRealtimeChart = memo(function PowerMetricRealtimeChart({
         apparentTrendData,
         activeTrendData,
         reactiveTrendData,
-    );
-    const powerAxisValues = chartData.flatMap((point) => [
-        point.apparent,
-        point.active,
-    ]);
-    const reactiveAxisValues = chartData.map((point) => point.reactive);
-    const [powerYMin, powerYMax] = getPowerChartDomain(powerAxisValues);
-    const [reactiveYMin, reactiveYMax] = getPowerChartDomain(
-        reactiveAxisValues,
-        {
-            domainPaddingRatio: 0.02,
-            minDomainRangeRatio: 0.45,
-            minDomainRangeFloor: 120,
-        },
     );
     const previousApparentValue =
         apparentTrendData[apparentTrendData.length - 2]?.y ?? apparentValue;
@@ -481,9 +500,6 @@ export const PowerMetricRealtimeChart = memo(function PowerMetricRealtimeChart({
     const apparentTrendState = getDeltaTrendState(apparentDeltaValue);
     const activeTrendState = getDeltaTrendState(activeDeltaValue);
     const reactiveTrendState = getDeltaTrendState(reactiveDeltaValue);
-    const apparentDeltaText = formatDeltaChange(apparentDeltaValue, 'VA');
-    const activeDeltaText = formatDeltaChange(activeDeltaValue, 'W');
-    const reactiveDeltaText = formatDeltaChange(reactiveDeltaValue, 'VAR');
     const apparentDeltaClass =
         apparentTrendState === 'up'
             ? 'text-emerald-500'
@@ -520,122 +536,227 @@ export const PowerMetricRealtimeChart = memo(function PowerMetricRealtimeChart({
             : activeTrendState === 'down'
               ? 'border-rose-400/40 bg-rose-500/10 text-rose-300'
               : 'border-slate-600 bg-slate-800/60 text-slate-300';
+    const seriesConfig: PowerMetricSeriesConfig[] = isThreePhase
+        ? [
+              {
+                  key: 'apparent',
+                  accentColor: '#ef4444',
+                  gradientTopOpacity: 0.22,
+                  gradientBottomOpacity: 0.04,
+                  label: 'R',
+                  unit: apparentUnit ?? phaseUnit,
+                  description: 'Phase R',
+                  valueClassName: 'text-base font-semibold',
+                  descriptionClassName: '-mt-0.5 text-xs tracking-wide',
+                  value: apparentValue,
+                  trendData: apparentTrendData,
+              },
+              {
+                  key: 'active',
+                  accentColor: '#f59e0b',
+                  gradientTopOpacity: 0.22,
+                  gradientBottomOpacity: 0.04,
+                  label: 'S',
+                  unit: activeUnit ?? phaseUnit,
+                  description: 'Phase S',
+                  valueClassName: 'text-base font-semibold',
+                  descriptionClassName: '-mt-0.5 text-xs tracking-wide',
+                  value: activeValue,
+                  trendData: activeTrendData,
+              },
+              {
+                  key: 'reactive',
+                  accentColor: '#10b981',
+                  gradientTopOpacity: 0.2,
+                  gradientBottomOpacity: 0.04,
+                  label: 'T',
+                  unit: reactiveUnit ?? phaseUnit,
+                  description: 'Phase T',
+                  valueClassName: 'text-base font-semibold',
+                  descriptionClassName: '-mt-0.5 text-xs tracking-wide',
+                  value: reactiveValue,
+                  trendData: reactiveTrendData,
+              },
+          ]
+        : [
+              {
+                  key: 'apparent',
+                  accentColor: '#0ea5e9',
+                  gradientTopOpacity: 0.28,
+                  gradientBottomOpacity: 0.05,
+                  label: 'Apparent',
+                  unit: apparentUnit ?? 'VA',
+                  description: 'Apparent Power A (Daya Semu A)',
+                  valueClassName:
+                      'text-base font-semibold text-slate-900 dark:text-slate-100',
+                  descriptionClassName:
+                      '-mt-0.5 text-xs tracking-wide text-sky-700 dark:text-sky-300',
+                  value: apparentValue,
+                  trendData: apparentTrendData,
+              },
+              {
+                  key: 'active',
+                  accentColor: '#f59e0b',
+                  gradientTopOpacity: 0.22,
+                  gradientBottomOpacity: 0.04,
+                  label: 'Active',
+                  unit: activeUnit ?? 'W',
+                  description: 'Active Power A (Daya Aktif A)',
+                  valueClassName: 'text-base font-semibold text-amber-500',
+                  descriptionClassName:
+                      '-mt-0.5 text-xs tracking-wide text-amber-700 dark:text-amber-300',
+                  value: activeValue,
+                  trendData: activeTrendData,
+              },
+              {
+                  key: 'reactive',
+                  accentColor: '#10b981',
+                  gradientTopOpacity: 0.2,
+                  gradientBottomOpacity: 0.04,
+                  label: 'Reactive',
+                  unit: reactiveUnit ?? 'VAR',
+                  description: 'Reactive Power A (Daya Reaktif A)',
+                  valueClassName:
+                      'text-base font-semibold text-emerald-600 dark:text-emerald-300',
+                  descriptionClassName:
+                      '-mt-0.5 text-xs tracking-wide text-emerald-700 dark:text-emerald-300',
+                  value: reactiveValue,
+                  trendData: reactiveTrendData,
+              },
+          ];
+    const trendStateBySeries: Record<
+        PowerMetricSeriesKey,
+        ReturnType<typeof getDeltaTrendState>
+    > = {
+        apparent: apparentTrendState,
+        active: activeTrendState,
+        reactive: reactiveTrendState,
+    };
+    const deltaTextBySeries: Record<PowerMetricSeriesKey, string> = {
+        apparent: formatDeltaChange(
+            apparentDeltaValue,
+            seriesConfig[0]?.unit ?? 'VA',
+        ),
+        active: formatDeltaChange(
+            activeDeltaValue,
+            seriesConfig[1]?.unit ?? 'W',
+        ),
+        reactive: formatDeltaChange(
+            reactiveDeltaValue,
+            seriesConfig[2]?.unit ?? 'VAR',
+        ),
+    };
+    const deltaClassBySeries: Record<PowerMetricSeriesKey, string> = {
+        apparent: apparentDeltaClass,
+        active: activeDeltaClass,
+        reactive: reactiveDeltaClass,
+    };
+    const indicatorClassBySeries: Record<PowerMetricSeriesKey, string> = {
+        apparent: apparentTrendIndicatorClass,
+        active: activeTrendIndicatorClass,
+        reactive: reactiveTrendIndicatorClass,
+    };
+    const allAxisValues = chartData.flatMap((point) => [
+        point.apparent,
+        point.active,
+        point.reactive,
+    ]);
+    const [powerYMin, powerYMax] = getPowerChartDomain(
+        isThreePhase
+            ? allAxisValues
+            : chartData.flatMap((point) => [point.apparent, point.active]),
+    );
+    const [reactiveYMin, reactiveYMax] = getPowerChartDomain(
+        chartData.map((point) => point.reactive),
+        {
+            domainPaddingRatio: 0.02,
+            minDomainRangeRatio: 0.45,
+            minDomainRangeFloor: 120,
+        },
+    );
 
     return (
-        <div className="-mt-1 flex w-full items-end gap-x-4">
+        <div className="-mt-1 flex w-full items-start gap-x-4">
             <div className="relative flex-1">
                 <div className="w-full">
                     <div className="mb-2">
                         <div className="mt-2 flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
-                            <div className="flex w-full items-center justify-between py-1.5 md:w-auto md:justify-start">
-                                <div className="min-w-0">
-                                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                                        <div className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                                            {formatMetric(apparentValue)} VA
+                            {seriesConfig.map((series) => {
+                                const trendState =
+                                    trendStateBySeries[series.key];
+                                return (
+                                    <div
+                                        key={`power-metric-${series.key}`}
+                                        className="flex w-full items-center justify-between py-1.5 md:w-auto md:justify-start"
+                                    >
+                                        <div className="min-w-0">
+                                            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                                                <div
+                                                    className={
+                                                        series.valueClassName
+                                                    }
+                                                    style={{
+                                                        color: isThreePhase
+                                                            ? series.accentColor
+                                                            : undefined,
+                                                    }}
+                                                >
+                                                    {formatMetric(series.value)}{' '}
+                                                    {series.unit}
+                                                </div>
+                                                <div
+                                                    className={`text-sm font-semibold ${deltaClassBySeries[series.key]}`}
+                                                >
+                                                    {
+                                                        deltaTextBySeries[
+                                                            series.key
+                                                        ]
+                                                    }
+                                                </div>
+                                            </div>
+                                            <div
+                                                className={
+                                                    series.descriptionClassName
+                                                }
+                                                style={{
+                                                    color: isThreePhase
+                                                        ? series.accentColor
+                                                        : undefined,
+                                                }}
+                                            >
+                                                {series.description}
+                                            </div>
                                         </div>
                                         <div
-                                            className={`text-sm font-semibold ${apparentDeltaClass}`}
+                                            className={`ml-3 flex h-8 w-8 items-center justify-center rounded-full border ${indicatorClassBySeries[series.key]}`}
                                         >
-                                            {apparentDeltaText}
+                                            {trendState === 'up' ? (
+                                                <ArrowUpRight
+                                                    size={15}
+                                                    strokeWidth={2.4}
+                                                />
+                                            ) : trendState === 'down' ? (
+                                                <ArrowDownRight
+                                                    size={15}
+                                                    strokeWidth={2.4}
+                                                />
+                                            ) : (
+                                                <Minus
+                                                    size={15}
+                                                    strokeWidth={2.4}
+                                                />
+                                            )}
                                         </div>
                                     </div>
-                                    <div className="-mt-0.5 text-xs tracking-wide text-sky-700 dark:text-sky-300">
-                                        Apparent Power A (Daya Semu A)
-                                    </div>
-                                </div>
-                                <div
-                                    className={`ml-3 flex h-8 w-8 items-center justify-center rounded-full border ${apparentTrendIndicatorClass}`}
-                                >
-                                    {apparentTrendState === 'up' ? (
-                                        <ArrowUpRight
-                                            size={15}
-                                            strokeWidth={2.4}
-                                        />
-                                    ) : apparentTrendState === 'down' ? (
-                                        <ArrowDownRight
-                                            size={15}
-                                            strokeWidth={2.4}
-                                        />
-                                    ) : (
-                                        <Minus size={15} strokeWidth={2.4} />
-                                    )}
-                                </div>
-                            </div>
-                            <div className="flex w-full items-center justify-between py-1.5 md:w-auto md:justify-start">
-                                <div className="min-w-0">
-                                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                                        <div className="text-base font-semibold text-amber-500">
-                                            {formatMetric(activeValue)} W
-                                        </div>
-                                        <div
-                                            className={`text-sm font-semibold ${activeDeltaClass}`}
-                                        >
-                                            {activeDeltaText}
-                                        </div>
-                                    </div>
-                                    <div className="-mt-0.5 text-xs tracking-wide text-amber-700 dark:text-amber-300">
-                                        Active Power A (Daya Aktif A)
-                                    </div>
-                                </div>
-                                <div
-                                    className={`ml-3 flex h-8 w-8 items-center justify-center rounded-full border ${activeTrendIndicatorClass}`}
-                                >
-                                    {activeTrendState === 'up' ? (
-                                        <ArrowUpRight
-                                            size={15}
-                                            strokeWidth={2.4}
-                                        />
-                                    ) : activeTrendState === 'down' ? (
-                                        <ArrowDownRight
-                                            size={15}
-                                            strokeWidth={2.4}
-                                        />
-                                    ) : (
-                                        <Minus size={15} strokeWidth={2.4} />
-                                    )}
-                                </div>
-                            </div>
-                            <div className="flex w-full items-center justify-between py-1.5 md:w-auto md:justify-start">
-                                <div className="min-w-0">
-                                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                                        <div className="text-base font-semibold text-emerald-600 dark:text-emerald-300">
-                                            {formatMetric(reactiveValue)} VAR
-                                        </div>
-                                        <div
-                                            className={`text-sm font-semibold ${reactiveDeltaClass}`}
-                                        >
-                                            {reactiveDeltaText}
-                                        </div>
-                                    </div>
-                                    <div className="-mt-0.5 text-xs tracking-wide text-emerald-700 dark:text-emerald-300">
-                                        Reactive Power A (Daya Reaktif A)
-                                    </div>
-                                </div>
-                                <div
-                                    className={`ml-3 flex h-8 w-8 items-center justify-center rounded-full border ${reactiveTrendIndicatorClass}`}
-                                >
-                                    {reactiveTrendState === 'up' ? (
-                                        <ArrowUpRight
-                                            size={15}
-                                            strokeWidth={2.4}
-                                        />
-                                    ) : reactiveTrendState === 'down' ? (
-                                        <ArrowDownRight
-                                            size={15}
-                                            strokeWidth={2.4}
-                                        />
-                                    ) : (
-                                        <Minus size={15} strokeWidth={2.4} />
-                                    )}
-                                </div>
-                            </div>
+                                );
+                            })}
                         </div>
                         <div className="-mt-0.5 flex items-center gap-2 text-xs font-thin text-slate-700 dark:text-slate-300">
                             <span>Latest Update {latestTimeText} WIB</span>
                         </div>
                     </div>
                 </div>
-                <div className="mt-2 h-[260px] w-full sm:h-[320px] xl:h-[430px]">
+                <div className={chartHeightClassName}>
                     <ResponsiveContainer width="100%" height="100%">
                         <AreaChart
                             data={chartData}
@@ -651,13 +772,18 @@ export const PowerMetricRealtimeChart = memo(function PowerMetricRealtimeChart({
                                 >
                                     <stop
                                         offset="0%"
-                                        stopColor="#0ea5e9"
-                                        stopOpacity={0.28}
+                                        stopColor={seriesConfig[0].accentColor}
+                                        stopOpacity={
+                                            seriesConfig[0].gradientTopOpacity
+                                        }
                                     />
                                     <stop
                                         offset="100%"
-                                        stopColor="#0ea5e9"
-                                        stopOpacity={0.05}
+                                        stopColor={seriesConfig[0].accentColor}
+                                        stopOpacity={
+                                            seriesConfig[0]
+                                                .gradientBottomOpacity
+                                        }
                                     />
                                 </linearGradient>
                                 <linearGradient
@@ -669,13 +795,18 @@ export const PowerMetricRealtimeChart = memo(function PowerMetricRealtimeChart({
                                 >
                                     <stop
                                         offset="0%"
-                                        stopColor="#f59e0b"
-                                        stopOpacity={0.22}
+                                        stopColor={seriesConfig[1].accentColor}
+                                        stopOpacity={
+                                            seriesConfig[1].gradientTopOpacity
+                                        }
                                     />
                                     <stop
                                         offset="100%"
-                                        stopColor="#f59e0b"
-                                        stopOpacity={0.04}
+                                        stopColor={seriesConfig[1].accentColor}
+                                        stopOpacity={
+                                            seriesConfig[1]
+                                                .gradientBottomOpacity
+                                        }
                                     />
                                 </linearGradient>
                                 <linearGradient
@@ -687,13 +818,18 @@ export const PowerMetricRealtimeChart = memo(function PowerMetricRealtimeChart({
                                 >
                                     <stop
                                         offset="0%"
-                                        stopColor="#10b981"
-                                        stopOpacity={0.2}
+                                        stopColor={seriesConfig[2].accentColor}
+                                        stopOpacity={
+                                            seriesConfig[2].gradientTopOpacity
+                                        }
                                     />
                                     <stop
                                         offset="100%"
-                                        stopColor="#10b981"
-                                        stopOpacity={0.04}
+                                        stopColor={seriesConfig[2].accentColor}
+                                        stopOpacity={
+                                            seriesConfig[2]
+                                                .gradientBottomOpacity
+                                        }
                                     />
                                 </linearGradient>
                             </defs>
@@ -715,38 +851,46 @@ export const PowerMetricRealtimeChart = memo(function PowerMetricRealtimeChart({
                                 width={46}
                                 tick={{ fontSize: 10, fill: '#94a3b8' }}
                             />
-                            <YAxis
-                                yAxisId="reactive"
-                                orientation="right"
-                                domain={[reactiveYMin, reactiveYMax]}
-                                tickLine={false}
-                                axisLine={{ stroke: '#10b981' }}
-                                width={52}
-                                tick={{
-                                    fontSize: 10,
-                                    fill: '#10b981',
-                                }}
-                            />
+                            {!isThreePhase ? (
+                                <YAxis
+                                    yAxisId="reactive"
+                                    orientation="right"
+                                    domain={[reactiveYMin, reactiveYMax]}
+                                    tickLine={false}
+                                    axisLine={{
+                                        stroke: seriesConfig[2].accentColor,
+                                    }}
+                                    width={52}
+                                    tick={{
+                                        fontSize: 10,
+                                        fill: seriesConfig[2].accentColor,
+                                    }}
+                                />
+                            ) : null}
                             <Tooltip
                                 cursor={{
                                     stroke: '#94a3b8',
                                     strokeOpacity: 0.35,
                                     strokeWidth: 1,
                                 }}
-                                content={<PowerMetricTooltip />}
+                                content={
+                                    <PowerMetricTooltip
+                                        seriesConfig={seriesConfig}
+                                    />
+                                }
                             />
                             <Area
                                 type="monotone"
                                 yAxisId="power"
                                 dataKey="apparent"
-                                stroke="#0ea5e9"
+                                stroke={seriesConfig[0].accentColor}
                                 fill={`url(#${apparentGradientId})`}
                                 strokeWidth={2.8}
                                 dot={false}
                                 activeDot={{
                                     r: 4,
                                     fill: '#fff',
-                                    stroke: '#0ea5e9',
+                                    stroke: seriesConfig[0].accentColor,
                                     strokeWidth: 2,
                                 }}
                                 isAnimationActive={false}
@@ -755,30 +899,30 @@ export const PowerMetricRealtimeChart = memo(function PowerMetricRealtimeChart({
                                 type="monotone"
                                 yAxisId="power"
                                 dataKey="active"
-                                stroke="#f59e0b"
+                                stroke={seriesConfig[1].accentColor}
                                 fill={`url(#${activeGradientId})`}
                                 strokeWidth={2.8}
                                 dot={false}
                                 activeDot={{
                                     r: 4,
                                     fill: '#fff',
-                                    stroke: '#f59e0b',
+                                    stroke: seriesConfig[1].accentColor,
                                     strokeWidth: 2,
                                 }}
                                 isAnimationActive={false}
                             />
                             <Area
                                 type="monotone"
-                                yAxisId="reactive"
+                                yAxisId={isThreePhase ? 'power' : 'reactive'}
                                 dataKey="reactive"
-                                stroke="#10b981"
+                                stroke={seriesConfig[2].accentColor}
                                 fill={`url(#${reactiveGradientId})`}
                                 strokeWidth={2.4}
                                 dot={false}
                                 activeDot={{
                                     r: 4,
                                     fill: '#fff',
-                                    stroke: '#10b981',
+                                    stroke: seriesConfig[2].accentColor,
                                     strokeWidth: 2,
                                 }}
                                 isAnimationActive={false}
@@ -791,4 +935,20 @@ export const PowerMetricRealtimeChart = memo(function PowerMetricRealtimeChart({
     );
 });
 
+PowerMetricChartBase.displayName = 'PowerMetricChartBase';
+
+export const PowerMetricRealtimeChart = memo(function PowerMetricRealtimeChart(
+    props: SharedPowerMetricChartProps,
+) {
+    return <PowerMetricChartBase {...props} />;
+});
+
 PowerMetricRealtimeChart.displayName = 'PowerMetricRealtimeChart';
+
+export const PowerMetricThreePhaseChart = memo(
+    function PowerMetricThreePhaseChart(props: PowerMetricChartBaseProps) {
+        return <PowerMetricChartBase {...props} isThreePhase />;
+    },
+);
+
+PowerMetricThreePhaseChart.displayName = 'PowerMetricThreePhaseChart';

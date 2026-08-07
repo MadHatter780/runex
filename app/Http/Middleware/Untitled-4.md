@@ -1,0 +1,1 @@
+https://api.telegram.org/botTOKEN/setWebhook?url=https://abcd-1234.ngrok-free.app/api/telegram/webhook

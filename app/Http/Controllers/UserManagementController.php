@@ -16,6 +16,8 @@ use Inertia\Response;
 
 class UserManagementController extends Controller
 {
+    private const MANAGED_ROLES = ['superadmin', 'admin', 'admin-pt', 'operator'];
+
     private ?bool $hasPerusahaanPivotTableCache = null;
 
     public function index(Request $request): Response
@@ -107,7 +109,7 @@ class UserManagementController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'role' => ['required', Rule::in(['superadmin', 'admin', 'user'])],
+            'role' => ['required', Rule::in(self::MANAGED_ROLES)],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
@@ -143,7 +145,7 @@ class UserManagementController extends Controller
                 'max:255',
                 Rule::unique('users', 'email')->ignore($user->id),
             ],
-            'role' => ['required', Rule::in(['superadmin', 'admin', 'user'])],
+            'role' => ['required', Rule::in(self::MANAGED_ROLES)],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'remove_photo' => ['nullable', 'boolean'],

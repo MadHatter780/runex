@@ -8,7 +8,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 test('lokasi can be created with assigned users and displayed on the page', function () {
-    $authUser = User::factory()->create();
+    $authUser = User::factory()->create([
+        'role' => 'admin',
+    ]);
     $perusahaan = Perusahaan::query()->create([
         'nama_perusahaan' => 'PT Runex Teknologi',
     ]);
@@ -22,7 +24,7 @@ test('lokasi can be created with assigned users and displayed on the page', func
     $secondAssignedUser = User::factory()->create([
         'name' => 'Admin PME',
         'email' => 'adminpme@example.com',
-        'role' => 'user',
+        'role' => 'operator',
         'perusahaan_id' => $perusahaan->id,
     ]);
 
@@ -73,7 +75,9 @@ test('lokasi can be created with assigned users and displayed on the page', func
 });
 
 test('updating lokasi without user_ids keeps existing assigned users', function () {
-    $authUser = User::factory()->create();
+    $authUser = User::factory()->create([
+        'role' => 'admin',
+    ]);
     $perusahaan = Perusahaan::query()->create([
         'nama_perusahaan' => 'PT Runex Teknologi',
     ]);
@@ -119,7 +123,9 @@ test('updating lokasi without user_ids keeps existing assigned users', function 
 });
 
 test('lokasi assignment ignores users outside selected perusahaan', function () {
-    $authUser = User::factory()->create();
+    $authUser = User::factory()->create([
+        'role' => 'admin',
+    ]);
     $perusahaanA = Perusahaan::query()->create([
         'nama_perusahaan' => 'PT A',
     ]);

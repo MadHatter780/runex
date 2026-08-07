@@ -1,13 +1,39 @@
 <?php
 
+use App\Models\Lokasi;
 use App\Models\Perusahaan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
+test('perusahaan page shows total operational locations instead of photo statistics', function () {
+    $user = User::factory()->create(['role' => 'superadmin']);
+    $perusahaan = Perusahaan::query()->create([
+        'nama_perusahaan' => 'PT Runex Teknologi',
+        'foto_perusahaan' => 'perusahaan/runex.jpg',
+    ]);
+
+    Lokasi::query()->create([
+        'perusahaan_id' => $perusahaan->id,
+        'nama_lokasi' => 'Pabrik Utama',
+        'koordinat_x' => 107.60981,
+        'koordinat_y' => -6.91474,
+    ]);
+
+    $this
+        ->actingAs($user)
+        ->get(route('management.perusahaan'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('v2/perusahaan/perusahaan-list')
+            ->where('stats.total_lokasi', 1)
+            ->missing('stats.dengan_foto'));
+});
+
 test('perusahaan can be created updated and deleted', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create(['role' => 'superadmin']);
 
     $this
         ->actingAs($user)

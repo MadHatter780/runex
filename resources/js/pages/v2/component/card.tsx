@@ -81,17 +81,17 @@ export default function Card({
                         backgroundColor: bgColor ?? undefined,
                     } as CardStyleVars
                 }
-                className={`v2-card-surface relative w-full rounded-lg border border-slate-200 bg-white p-4 shadow ${
+                className={`v2-card-surface relative w-full rounded-lg border border-slate-200 bg-white p-4 shadow dark:border-[#2a2a2a] dark:bg-[#111111] dark:shadow-none ${
                     enableParallax
                         ? '[transform:perspective(1000px)_rotateX(var(--rx))_rotateY(var(--ry))]'
                         : ''
                 } ${className}`}
             >
-                <div className="relative flex items-start gap-x-1 text-sm font-medium text-slate-700">
+                <div className="relative flex items-start gap-x-1 text-sm font-medium text-slate-700 dark:text-slate-100">
                     {logo ?? <Clock size={15} className="mt-1" />}
                     <div className="w-full">
                         {title}
-                        <div className="-mt-0.5 text-xs tracking-wide text-slate-500 opacity-65">
+                        <div className="-mt-0.5 text-xs tracking-wide text-slate-500 opacity-65 dark:text-slate-400">
                             {subtitle}
                         </div>
 

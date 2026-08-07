@@ -10,7 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 test('assigned user can access hourly kwh peaks api for lokasi', function () {
-    $user = User::factory()->create(['role' => 'user']);
+    $user = User::factory()->create(['role' => 'admin-pt']);
     $perusahaan = Perusahaan::query()->create([
         'nama_perusahaan' => 'PT RII',
     ]);
@@ -64,8 +64,8 @@ test('assigned user can access hourly kwh peaks api for lokasi', function () {
 });
 
 test('unassigned user is forbidden from hourly kwh peaks api', function () {
-    $assignedUser = User::factory()->create(['role' => 'user']);
-    $otherUser = User::factory()->create(['role' => 'user']);
+    $assignedUser = User::factory()->create(['role' => 'admin-pt']);
+    $otherUser = User::factory()->create(['role' => 'admin-pt']);
     $perusahaan = Perusahaan::query()->create([
         'nama_perusahaan' => 'PT RII',
     ]);
@@ -124,8 +124,8 @@ test('superadmin can access hourly kwh peaks api without lokasi assignment', fun
         ->assertJsonPath('data.0.value', 300.5);
 });
 
-test('assigned user can access history kwh chart api with daily detail', function () {
-    $user = User::factory()->create(['role' => 'user']);
+test('assigned admin pt can access history kwh chart api with daily detail', function () {
+    $user = User::factory()->create(['role' => 'admin-pt']);
     $perusahaan = Perusahaan::query()->create([
         'nama_perusahaan' => 'PT RII',
     ]);
@@ -154,7 +154,7 @@ test('assigned user can access history kwh chart api with daily detail', functio
     ValueSensor::query()->create([
         'lokasi_id' => $lokasi->id,
         'parameter' => 'kwh_total',
-        'value' => 360.7,
+        'value' => 340.7,
         'satuan' => '',
         'measured_at' => '2026-04-01 21:30:00',
     ]);
@@ -175,13 +175,178 @@ test('assigned user can access history kwh chart api with daily detail', functio
         ]))
         ->assertOk()
         ->assertJsonPath('data.0.label', '2026-04-01')
-        ->assertJsonPath('data.0.values.kwh_total', 360.7)
+        ->assertJsonPath('data.0.values.kwh_total', 340.7)
         ->assertJsonPath('data.1.label', '2026-04-02')
         ->assertJsonPath('data.1.values.kwh_total', 401.5)
         ->assertJsonPath('parameters.selected.0', 'kwh_total');
 });
 
-test('history kwh chart api rejects invalid detail level', function () {
+test('history kwh chart api uses latest value inside each hourly bucket', function () {
+    $user = User::factory()->create(['role' => 'admin']);
+    $perusahaan = Perusahaan::query()->create([
+        'nama_perusahaan' => 'PT RII',
+    ]);
+    $lokasi = Lokasi::query()->create([
+        'perusahaan_id' => $perusahaan->id,
+        'nama_lokasi' => 'Kantor Hourly Latest',
+        'slug' => 'kantor-hourly-latest',
+        'deskripsi' => 'Lokasi history hourly latest',
+        'alamat' => 'Jl. Hourly',
+        'is_portable' => false,
+        'koordinat_x' => null,
+        'koordinat_y' => null,
+        'topic' => 'esp32/kantor-hourly-latest',
+        'protocol' => 'mqtt',
+    ]);
+
+    ValueSensor::query()->create([
+        'lokasi_id' => $lokasi->id,
+        'parameter' => 'kwh_total',
+        'value' => 510.5,
+        'satuan' => '',
+        'measured_at' => '2026-04-01 08:10:00',
+    ]);
+    ValueSensor::query()->create([
+        'lokasi_id' => $lokasi->id,
+        'parameter' => 'kwh_total',
+        'value' => 490.2,
+        'satuan' => '',
+        'measured_at' => '2026-04-01 08:55:00',
+    ]);
+    ValueSensor::query()->create([
+        'lokasi_id' => $lokasi->id,
+        'parameter' => 'kwh_total',
+        'value' => 610.3,
+        'satuan' => '',
+        'measured_at' => '2026-04-01 09:05:00',
+    ]);
+
+    $this->actingAs($user)
+        ->getJson(route('api.history.kwh-chart', [
+            'lokasi' => $lokasi->slug,
+            'start_date' => '2026-04-01',
+            'end_date' => '2026-04-01',
+            'detail_level' => 'jam',
+        ]))
+        ->assertOk()
+        ->assertJsonPath('data.0.label', '2026-04-01 08:00:00')
+        ->assertJsonPath('data.0.values.kwh_total', 490.2)
+        ->assertJsonPath('data.1.label', '2026-04-01 09:00:00')
+        ->assertJsonPath('data.1.values.kwh_total', 610.3);
+});
+
+test('history kwh chart api can drill down selected hour using highest value per minute', function () {
+    $user = User::factory()->create(['role' => 'admin']);
+    $perusahaan = Perusahaan::query()->create([
+        'nama_perusahaan' => 'PT RII',
+    ]);
+    $lokasi = Lokasi::query()->create([
+        'perusahaan_id' => $perusahaan->id,
+        'nama_lokasi' => 'Kantor Minute Peak',
+        'slug' => 'kantor-minute-peak',
+        'deskripsi' => 'Lokasi history minute peak',
+        'alamat' => 'Jl. Minute',
+        'is_portable' => false,
+        'koordinat_x' => null,
+        'koordinat_y' => null,
+        'topic' => 'esp32/kantor-minute-peak',
+        'protocol' => 'mqtt',
+    ]);
+
+    ValueSensor::query()->create([
+        'lokasi_id' => $lokasi->id,
+        'parameter' => 'kwh_total',
+        'value' => 100.1,
+        'satuan' => '',
+        'measured_at' => '2026-04-01 08:10:10',
+    ]);
+    ValueSensor::query()->create([
+        'lokasi_id' => $lokasi->id,
+        'parameter' => 'kwh_total',
+        'value' => 120.4,
+        'satuan' => '',
+        'measured_at' => '2026-04-01 08:10:45',
+    ]);
+    ValueSensor::query()->create([
+        'lokasi_id' => $lokasi->id,
+        'parameter' => 'kwh_total',
+        'value' => 115.2,
+        'satuan' => '',
+        'measured_at' => '2026-04-01 08:11:20',
+    ]);
+    ValueSensor::query()->create([
+        'lokasi_id' => $lokasi->id,
+        'parameter' => 'kwh_total',
+        'value' => 999.9,
+        'satuan' => '',
+        'measured_at' => '2026-04-01 09:10:00',
+    ]);
+
+    $this->actingAs($user)
+        ->getJson(route('api.history.kwh-chart', [
+            'lokasi' => $lokasi->slug,
+            'start_date' => '2026-04-01',
+            'end_date' => '2026-04-01',
+            'detail_level' => 'menit',
+            'hour' => 8,
+        ]))
+        ->assertOk()
+        ->assertJsonPath('data.0.label', '2026-04-01 08:10:00')
+        ->assertJsonPath('data.0.values.kwh_total', 120.4)
+        ->assertJsonPath('data.1.label', '2026-04-01 08:11:00')
+        ->assertJsonPath('data.1.values.kwh_total', 115.2)
+        ->assertJsonMissingPath('data.2');
+});
+
+test('history chart api defaults to first available sensor parameter with unit metadata', function () {
+    $user = User::factory()->create(['role' => 'admin']);
+    $perusahaan = Perusahaan::query()->create([
+        'nama_perusahaan' => 'PT RII',
+    ]);
+    $lokasi = Lokasi::query()->create([
+        'perusahaan_id' => $perusahaan->id,
+        'nama_lokasi' => 'Kantor Sensor',
+        'slug' => 'kantor-sensor',
+        'deskripsi' => 'Lokasi sensor reusable',
+        'alamat' => 'Jl. Sensor',
+        'is_portable' => false,
+        'koordinat_x' => null,
+        'koordinat_y' => null,
+        'topic' => 'esp32/kantor-sensor',
+        'protocol' => 'mqtt',
+    ]);
+
+    ValueSensor::query()->create([
+        'lokasi_id' => $lokasi->id,
+        'parameter' => 'temperature',
+        'value' => 31.5,
+        'satuan' => 'C',
+        'measured_at' => '2026-04-01 08:00:00',
+    ]);
+    ValueSensor::query()->create([
+        'lokasi_id' => $lokasi->id,
+        'parameter' => 'humidity',
+        'value' => 72.4,
+        'satuan' => '%',
+        'measured_at' => '2026-04-01 08:00:00',
+    ]);
+
+    $this->actingAs($user)
+        ->getJson(route('api.history.kwh-chart', [
+            'lokasi' => $lokasi->slug,
+            'start_date' => '2026-04-01',
+            'end_date' => '2026-04-01',
+            'detail_level' => 'jam',
+        ]))
+        ->assertOk()
+        ->assertJsonPath('parameters.available.0', 'humidity')
+        ->assertJsonPath('parameters.available.1', 'temperature')
+        ->assertJsonPath('parameters.selected.0', 'humidity')
+        ->assertJsonPath('parameters.units.humidity', '%')
+        ->assertJsonPath('data.0.values.humidity', 72.4);
+});
+
+test('history kwh chart api rejects minute detail without selected hour', function () {
     $user = User::factory()->create(['role' => 'admin']);
     $perusahaan = Perusahaan::query()->create([
         'nama_perusahaan' => 'PT RII',
@@ -206,11 +371,11 @@ test('history kwh chart api rejects invalid detail level', function () {
             'end_date' => '2026-04-02',
             'detail_level' => 'menit',
         ]))
-        ->assertStatus(422);
+        ->assertUnprocessable();
 });
 
-test('assigned user can access history kwh table api with hourly detail', function () {
-    $user = User::factory()->create(['role' => 'user']);
+test('assigned admin pt can access history kwh table api with hourly detail', function () {
+    $user = User::factory()->create(['role' => 'admin-pt']);
     $perusahaan = Perusahaan::query()->create([
         'nama_perusahaan' => 'PT RII',
     ]);
@@ -268,8 +433,8 @@ test('assigned user can access history kwh table api with hourly detail', functi
         ->assertJsonPath('data.0.values.kwh_total', 18.1);
 });
 
-test('assigned user can export history data as csv based on active filter', function () {
-    $user = User::factory()->create(['role' => 'user']);
+test('assigned admin pt can export history data as csv based on active filter', function () {
+    $user = User::factory()->create(['role' => 'admin-pt']);
     $perusahaan = Perusahaan::query()->create([
         'nama_perusahaan' => 'PT RII',
     ]);
@@ -319,11 +484,11 @@ test('assigned user can export history data as csv based on active filter', func
     expect($response->streamedContent())->toContain('measured_at')
         ->toContain('parameter')
         ->toContain('satuan')
-        ->toContain('kwh_total')
-        ->toContain('kWh')
-        ->toContain('501.2')
-        ->not->toContain('frequency')
-        ->not->toContain('49.98');
+        ->toContain('frequency')
+        ->toContain('Hz')
+        ->toContain('49.98')
+        ->not->toContain('kwh_total')
+        ->not->toContain('501.2');
 });
 
 test('history export api rejects invalid format', function () {
@@ -356,7 +521,7 @@ test('history export api rejects invalid format', function () {
 });
 
 test('history export api can export selected parameter only', function () {
-    $user = User::factory()->create(['role' => 'user']);
+    $user = User::factory()->create(['role' => 'admin-pt']);
     $perusahaan = Perusahaan::query()->create([
         'nama_perusahaan' => 'PT RII',
     ]);
@@ -409,8 +574,8 @@ test('history export api can export selected parameter only', function () {
 });
 
 test('history export api is forbidden for unassigned user', function () {
-    $assignedUser = User::factory()->create(['role' => 'user']);
-    $otherUser = User::factory()->create(['role' => 'user']);
+    $assignedUser = User::factory()->create(['role' => 'admin-pt']);
+    $otherUser = User::factory()->create(['role' => 'admin-pt']);
     $perusahaan = Perusahaan::query()->create([
         'nama_perusahaan' => 'PT RII',
     ]);

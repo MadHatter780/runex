@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Schema;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 
 class User extends Authenticatable
@@ -71,5 +72,58 @@ class User extends Authenticatable
     {
         return $this->belongsToMany(Lokasi::class)
             ->withTimestamps();
+    }
+
+    public function isAdministrator(): bool
+    {
+        return in_array(strtolower((string) $this->role), ['admin', 'superadmin'], true);
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    public function accessiblePerusahaanIds(): array
+    {
+        $perusahaanIds = collect();
+
+        if (Schema::hasTable('perusahaan_user')) {
+            $perusahaanIds = $perusahaanIds->merge(
+                $this->perusahaan()
+                    ->pluck('perusahaan.id'),
+            );
+        }
+
+        if (
+            Schema::hasColumn('users', 'perusahaan_id')
+            && (int) ($this->perusahaan_id ?? 0) > 0
+        ) {
+            $perusahaanIds->push((int) $this->perusahaan_id);
+        }
+
+        return $perusahaanIds
+            ->map(fn (mixed $perusahaanId): int => (int) $perusahaanId)
+            ->filter(fn (int $perusahaanId): bool => $perusahaanId > 0)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    public function canViewLokasi(Lokasi $lokasi): bool
+    {
+        if ($this->isAdministrator()) {
+            return true;
+        }
+
+        if (
+            Schema::hasTable('lokasi_user')
+            && $lokasi->users()->whereKey($this->id)->exists()
+        ) {
+            return true;
+        }
+
+        $lokasiPerusahaanId = (int) ($lokasi->perusahaan_id ?? 0);
+
+        return $lokasiPerusahaanId > 0
+            && in_array($lokasiPerusahaanId, $this->accessiblePerusahaanIds(), true);
     }
 }

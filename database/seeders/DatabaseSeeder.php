@@ -14,6 +14,9 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             MigrationSampleSeeder::class,
+            PerusahaanSeeder::class,
+            LokasiSeeder::class,
+            WaterHistorySeeder::class,
         ]);
     }
 }

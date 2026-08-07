@@ -5,8 +5,8 @@ import {
     ChevronLeft,
     ChevronRight,
     FileText,
-    Image as ImageIcon,
     LoaderCircle,
+    MapPinned,
     Plus,
     Search,
     X,
@@ -43,6 +43,13 @@ import {
     type PerusahaanFormData,
 } from './types';
 import { emptyForm, formatCoverageLabel, useObjectUrl } from './utils';
+
+const perusahaanDialogClassName =
+    'max-h-[90vh] overflow-y-auto rounded-2xl border-slate-200 bg-white text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:shadow-[0_24px_80px_-24px_rgba(0,0,0,0.9)]';
+const perusahaanDialogCancelButtonClassName =
+    'dark:border-slate-600 dark:bg-slate-950/70 dark:text-slate-200 dark:hover:border-slate-500 dark:hover:bg-slate-800 dark:hover:text-white';
+const perusahaanDialogPrimaryButtonClassName =
+    'bg-slate-800 text-white hover:bg-slate-700 dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400';
 
 export default function PerusahaanListPage({
     perusahaan,
@@ -161,8 +168,8 @@ export default function PerusahaanListPage({
                                             Kelola data perusahaan
                                         </h1>
                                         <p className="mt-2 text-sm text-slate-300">
-                                            CRUD perusahaan berbasis model:
-                                            nama, foto, dan deskripsi.
+                                            Kelola profil, lokasi operasional,
+                                            dan pengguna setiap perusahaan.
                                         </p>
                                     </div>
 
@@ -202,16 +209,13 @@ export default function PerusahaanListPage({
                                 />
 
                                 <StatCard
-                                    title="Dengan Foto"
-                                    value={String(stats.dengan_foto)}
-                                    subtitle="Identitas visual tersedia"
-                                    detail="Logo atau foto membuat kartu perusahaan lebih mudah dikenali di daftar dan halaman detail."
-                                    meta={formatCoverageLabel(
-                                        stats.dengan_foto,
-                                        stats.total_perusahaan,
-                                    )}
+                                    title="Total Lokasi"
+                                    value={String(stats.total_lokasi)}
+                                    subtitle="Titik operasional terhubung"
+                                    detail="Menunjukkan cakupan lokasi yang dikelola dan dipantau dari seluruh perusahaan."
+                                    meta="Terhubung"
                                     tone="amber"
-                                    icon={<ImageIcon size={18} />}
+                                    icon={<MapPinned size={18} />}
                                 />
                             </section>
 
@@ -383,12 +387,14 @@ export default function PerusahaanListPage({
                                 !open && setDetailItem(null)
                             }
                         >
-                            <DialogContent className="sm:max-w-xl">
+                            <DialogContent
+                                className={`${perusahaanDialogClassName} sm:max-w-xl`}
+                            >
                                 <DialogHeader>
-                                    <DialogTitle>
+                                    <DialogTitle className="text-slate-950 dark:text-white">
                                         Detail User Perusahaan
                                     </DialogTitle>
-                                    <DialogDescription>
+                                    <DialogDescription className="text-slate-500 dark:text-slate-400">
                                         Daftar user yang terhubung ke{' '}
                                         {detailItem?.nama_perusahaan}.
                                     </DialogDescription>
@@ -400,7 +406,7 @@ export default function PerusahaanListPage({
                                             (user) => (
                                                 <div
                                                     key={user.id}
-                                                    className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-950"
+                                                    className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-950/60"
                                                 >
                                                     <div className="flex min-w-0 items-center gap-3">
                                                         <Avatar className="h-11 w-11 border border-slate-200 dark:border-slate-700">
@@ -415,7 +421,7 @@ export default function PerusahaanListPage({
                                                                     className="object-cover"
                                                                 />
                                                             ) : null}
-                                                            <AvatarFallback className="bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                                            <AvatarFallback className="bg-slate-200 text-slate-700 dark:bg-sky-500/15 dark:text-sky-200">
                                                                 {user.name
                                                                     .split(' ')
                                                                     .filter(
@@ -441,7 +447,7 @@ export default function PerusahaanListPage({
                                                             </p>
                                                         </div>
                                                     </div>
-                                                    <span className="inline-flex rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                                                    <span className="inline-flex rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
                                                         {user.role ?? '-'}
                                                     </span>
                                                 </div>
@@ -449,7 +455,7 @@ export default function PerusahaanListPage({
                                         )}
                                     </div>
                                 ) : (
-                                    <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-10 text-center text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                                    <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-950/40 dark:text-slate-400">
                                         Belum ada user yang terhubung ke
                                         perusahaan ini.
                                     </div>
@@ -460,6 +466,9 @@ export default function PerusahaanListPage({
                                         type="button"
                                         variant="outline"
                                         onClick={() => setDetailItem(null)}
+                                        className={
+                                            perusahaanDialogCancelButtonClassName
+                                        }
                                     >
                                         Tutup
                                     </Button>
@@ -473,10 +482,14 @@ export default function PerusahaanListPage({
                                 !open && setDeletingItem(null)
                             }
                         >
-                            <DialogContent className="sm:max-w-md">
+                            <DialogContent
+                                className={`${perusahaanDialogClassName} sm:max-w-md`}
+                            >
                                 <DialogHeader>
-                                    <DialogTitle>Hapus Perusahaan</DialogTitle>
-                                    <DialogDescription>
+                                    <DialogTitle className="text-slate-950 dark:text-white">
+                                        Hapus Perusahaan
+                                    </DialogTitle>
+                                    <DialogDescription className="text-slate-500 dark:text-slate-400">
                                         Tindakan ini tidak bisa dibatalkan.
                                     </DialogDescription>
                                 </DialogHeader>
@@ -505,6 +518,9 @@ export default function PerusahaanListPage({
                                         type="button"
                                         variant="outline"
                                         onClick={() => setDeletingItem(null)}
+                                        className={
+                                            perusahaanDialogCancelButtonClassName
+                                        }
                                     >
                                         Batal
                                     </Button>
@@ -512,6 +528,7 @@ export default function PerusahaanListPage({
                                         type="button"
                                         variant="destructive"
                                         onClick={handleDelete}
+                                        className="dark:bg-rose-600 dark:text-white dark:hover:bg-rose-500"
                                     >
                                         Hapus Perusahaan
                                     </Button>
@@ -575,10 +592,14 @@ function CreatePerusahaanDialog({
             open={open}
             onOpenChange={(nextOpen) => !nextOpen && closeDialog()}
         >
-            <DialogContent className="sm:max-w-xl">
+            <DialogContent
+                className={`${perusahaanDialogClassName} sm:max-w-xl`}
+            >
                 <DialogHeader>
-                    <DialogTitle>Tambah Perusahaan</DialogTitle>
-                    <DialogDescription>
+                    <DialogTitle className="text-slate-950 dark:text-white">
+                        Tambah Perusahaan
+                    </DialogTitle>
+                    <DialogDescription className="text-slate-500 dark:text-slate-400">
                         Buat data perusahaan baru.
                     </DialogDescription>
                 </DialogHeader>
@@ -601,10 +622,15 @@ function CreatePerusahaanDialog({
                             variant="outline"
                             onClick={closeDialog}
                             disabled={form.processing}
+                            className={perusahaanDialogCancelButtonClassName}
                         >
                             Batal
                         </Button>
-                        <Button type="submit" disabled={form.processing}>
+                        <Button
+                            type="submit"
+                            disabled={form.processing}
+                            className={perusahaanDialogPrimaryButtonClassName}
+                        >
                             {form.processing ? (
                                 <>
                                     <LoaderCircle className="h-4 w-4 animate-spin" />
@@ -673,10 +699,14 @@ function EditPerusahaanDialog({
 
     return (
         <Dialog open onOpenChange={(nextOpen) => !nextOpen && closeDialog()}>
-            <DialogContent className="sm:max-w-xl">
+            <DialogContent
+                className={`${perusahaanDialogClassName} sm:max-w-xl`}
+            >
                 <DialogHeader>
-                    <DialogTitle>Edit Perusahaan</DialogTitle>
-                    <DialogDescription>
+                    <DialogTitle className="text-slate-950 dark:text-white">
+                        Edit Perusahaan
+                    </DialogTitle>
+                    <DialogDescription className="text-slate-500 dark:text-slate-400">
                         Perbarui data perusahaan yang dipilih.
                     </DialogDescription>
                 </DialogHeader>
@@ -709,10 +739,15 @@ function EditPerusahaanDialog({
                             variant="outline"
                             onClick={closeDialog}
                             disabled={form.processing}
+                            className={perusahaanDialogCancelButtonClassName}
                         >
                             Batal
                         </Button>
-                        <Button type="submit" disabled={form.processing}>
+                        <Button
+                            type="submit"
+                            disabled={form.processing}
+                            className={perusahaanDialogPrimaryButtonClassName}
+                        >
                             {form.processing ? (
                                 <>
                                     <LoaderCircle className="h-4 w-4 animate-spin" />

@@ -31,15 +31,23 @@ export interface SharedData {
     name: string;
     auth: Auth;
     flash?: FlashMessage | null;
+    sidebarLokasi?: SidebarLokasiItem[];
     sidebarOpen: boolean;
     [key: string]: unknown;
+}
+
+export interface SidebarLokasiItem {
+    id: number;
+    nama_lokasi: string;
+    slug: string;
+    has_monitoring: boolean;
 }
 
 export interface User {
     id: number;
     name: string;
     email: string;
-    role?: 'superadmin' | 'admin' | 'user';
+    role?: 'superadmin' | 'admin' | 'admin-pt' | 'operator';
     avatar?: string;
     email_verified_at: string | null;
     two_factor_enabled?: boolean;

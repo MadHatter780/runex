@@ -41,8 +41,6 @@ return [
 
     'debug' => (bool) env('APP_DEBUG', false),
 
-    'login_captcha_debug' => (bool) env('LOGIN_CAPTCHA_DEBUG', false),
-
     /*
     |--------------------------------------------------------------------------
     | Application URL

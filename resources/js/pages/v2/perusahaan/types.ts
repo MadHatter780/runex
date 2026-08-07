@@ -21,8 +21,8 @@ export type PageProps = {
     filters: { search: string };
     stats: {
         total_perusahaan: number;
-        dengan_foto: number;
         dengan_deskripsi: number;
+        total_lokasi: number;
     };
     pagination: {
         current_page: number;

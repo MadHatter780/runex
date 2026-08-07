@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StorePerusahaanRequest;
 use App\Http\Requests\UpdatePerusahaanRequest;
+use App\Models\Lokasi;
 use App\Models\Perusahaan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -84,8 +85,8 @@ class PerusahaanController extends Controller
             ],
             'stats' => [
                 'total_perusahaan' => Perusahaan::count(),
-                'dengan_foto' => Perusahaan::whereNotNull('foto_perusahaan')->count(),
                 'dengan_deskripsi' => Perusahaan::whereNotNull('deskripsi_perusahaan')->count(),
+                'total_lokasi' => Lokasi::query()->count(),
             ],
             'pagination' => [
                 'current_page' => $paginator->currentPage(),

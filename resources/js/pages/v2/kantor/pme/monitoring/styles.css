@@ -1,36 +1,103 @@
 @import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@500;600;700&display=swap');
 
+.theme-light .monitoring-page {
+    color: #0f172a;
+    background: #f1f5f9;
+}
+
+.theme-light .monitoring-page,
+.theme-light .monitoring-page * {
+    color-scheme: light;
+}
+
+.theme-dark .monitoring-page {
+    min-height: 100%;
+    color: #f4f5f8;
+    background: #090909;
+}
+
+.theme-light .monitoring-page .v2-card-surface {
+    border-color: #dbe3ee !important;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%) !important;
+    box-shadow:
+        0 14px 32px rgba(15, 23, 42, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+
+.theme-light .monitoring-page .v2-card-surface [class*='border-slate-2'],
+.theme-light .monitoring-page .v2-card-surface [class*='border-slate-3'],
+.theme-light .monitoring-page .v2-card-surface [class*='border-slate-7'],
+.theme-light .monitoring-page .v2-card-surface [class*='border-slate-8'] {
+    border-color: #dbe3ee !important;
+}
+
+.theme-light .monitoring-page .v2-card-surface [class*='bg-slate-950'],
+.theme-light .monitoring-page .v2-card-surface [class*='bg-slate-900'],
+.theme-light .monitoring-page .v2-card-surface [class*='bg-slate-800'],
+.theme-light .monitoring-page .v2-card-surface [class*='bg-slate-50'],
+.theme-light .monitoring-page .v2-card-surface [class*='bg-white'] {
+    background-color: rgba(255, 255, 255, 0.82) !important;
+}
+
+.theme-light .monitoring-page .v2-card-surface [class*='text-slate-100'],
+.theme-light .monitoring-page .v2-card-surface [class*='text-slate-50'],
+.theme-light .monitoring-page .v2-card-surface [class*='text-slate-900'],
+.theme-light .monitoring-page .v2-card-surface [class*='text-slate-800'],
+.theme-light .monitoring-page .v2-card-surface [class*='text-slate-700'] {
+    color: #0f172a !important;
+}
+
+.theme-light .monitoring-page .v2-card-surface [class*='text-slate-600'],
+.theme-light .monitoring-page .v2-card-surface [class*='text-slate-500'] {
+    color: #475569 !important;
+}
+
+.theme-light .monitoring-page .v2-card-surface [class*='text-slate-400'],
+.theme-light .monitoring-page .v2-card-surface [class*='text-slate-300'] {
+    color: #64748b !important;
+}
+
+.theme-light .monitoring-page .v2-card-surface [class*='shadow-black'] {
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.08) !important;
+}
+
 .theme-dark .monitoring-page .v2-card-surface {
-    border-color: #334155 !important;
-    background: linear-gradient(160deg, #0f172a 0%, #111c2f 100%) !important;
-    box-shadow: 0 18px 36px rgba(2, 6, 23, 0.38);
+    border-color: #2a2a2a !important;
+    background: #111111 !important;
+    box-shadow: none !important;
 }
 
 .theme-dark .monitoring-page .v2-card-surface [class*='border-slate-2'],
-.theme-dark .monitoring-page .v2-card-surface [class*='border-slate-3'] {
-    border-color: #334155 !important;
+.theme-dark .monitoring-page .v2-card-surface [class*='border-slate-3'],
+.theme-dark .monitoring-page .v2-card-surface [class*='border-slate-7'],
+.theme-dark .monitoring-page .v2-card-surface [class*='border-slate-8'] {
+    border-color: #2a2a2a !important;
 }
 
 .theme-dark .monitoring-page .v2-card-surface [class*='bg-white'],
-.theme-dark .monitoring-page .v2-card-surface [class*='bg-slate-50'] {
-    background-color: rgba(15, 23, 42, 0.72) !important;
+.theme-dark .monitoring-page .v2-card-surface [class*='bg-slate-50'],
+.theme-dark .monitoring-page .v2-card-surface [class*='bg-slate-800'],
+.theme-dark .monitoring-page .v2-card-surface [class*='bg-slate-900'],
+.theme-dark .monitoring-page .v2-card-surface [class*='bg-slate-950'] {
+    background-color: #111111 !important;
+    background-image: none !important;
 }
 
 .theme-dark .monitoring-page .v2-card-surface [class*='text-slate-700'] {
-    color: #e2e8f0 !important;
+    color: #f4f5f8 !important;
 }
 
 .theme-dark .monitoring-page .v2-card-surface [class*='text-slate-600'] {
-    color: #cbd5e1 !important;
+    color: #d8dce3 !important;
 }
 
 .theme-dark .monitoring-page .v2-card-surface [class*='text-slate-500'] {
-    color: #94a3b8 !important;
+    color: #a6adbb !important;
 }
 
 .theme-dark .monitoring-page .v2-card-surface [class*='text-slate-400'],
 .theme-dark .monitoring-page .v2-card-surface [class*='text-slate-300'] {
-    color: #64748b !important;
+    color: #7f8898 !important;
 }
 
 .theme-dark .monitoring-page .v2-card-surface [class*='text-slate-50'] {
@@ -62,6 +129,217 @@
         0 0 8px rgba(56, 189, 248, 0.16);
 }
 
+.water-tank-scene {
+    position: relative;
+    width: min(100%, 326px);
+    height: 344px;
+}
+
+.water-tank-shell {
+    position: absolute;
+    right: 40px;
+    bottom: 30px;
+    left: 40px;
+    height: 272px;
+    overflow: hidden;
+    border: 3px solid rgba(15, 23, 42, 0.78);
+    border-radius: 26px 26px 18px 18px;
+    background:
+        linear-gradient(
+            90deg,
+            rgba(255, 255, 255, 0.68),
+            transparent 18% 78%,
+            rgba(15, 23, 42, 0.12)
+        ),
+        linear-gradient(
+            180deg,
+            rgba(248, 250, 252, 0.92),
+            rgba(226, 232, 240, 0.6)
+        );
+    box-shadow:
+        inset 0 0 24px rgba(15, 23, 42, 0.1),
+        0 18px 36px rgba(15, 23, 42, 0.16);
+}
+
+.theme-dark .water-tank-shell {
+    border-color: rgba(226, 232, 240, 0.75);
+    background:
+        linear-gradient(
+            90deg,
+            rgba(255, 255, 255, 0.12),
+            transparent 20% 82%,
+            rgba(255, 255, 255, 0.06)
+        ),
+        rgba(15, 23, 42, 0.72);
+    box-shadow:
+        inset 0 0 28px rgba(125, 211, 252, 0.1),
+        0 18px 38px rgba(2, 6, 23, 0.42);
+}
+
+.water-tank-glass {
+    position: absolute;
+    inset: 12px 18px auto;
+    z-index: 5;
+    height: 76px;
+    border-radius: 999px;
+    background: linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.5),
+        rgba(255, 255, 255, 0.08)
+    );
+    filter: blur(0.2px);
+    pointer-events: none;
+}
+
+.water-tank-fill {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    overflow: visible;
+    background:
+        linear-gradient(
+            90deg,
+            rgba(255, 255, 255, 0.16),
+            transparent 18% 82%,
+            rgba(2, 6, 23, 0.16)
+        ),
+        linear-gradient(
+            180deg,
+            #7dd3fc 0%,
+            #0ea5e9 34%,
+            #0284c7 68%,
+            #0369a1 100%
+        );
+    animation: waterTankLevel 4200ms ease-in-out infinite;
+}
+
+.water-tank-fill::before {
+    position: absolute;
+    top: -34px;
+    right: -260px;
+    left: -260px;
+    z-index: 6;
+    height: 66px;
+    content: '';
+    background-image: url("data:image/svg+xml,%3Csvg width='260' height='66' viewBox='0 0 260 66' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 39 C22 24 45 21 68 34 C91 47 115 50 141 34 C170 16 199 19 224 36 C238 45 249 43 260 35 L260 66 L0 66 Z' fill='%237dd3fc'/%3E%3Cpath d='M0 39 C22 24 45 21 68 34 C91 47 115 50 141 34 C170 16 199 19 224 36 C238 45 249 43 260 35' fill='none' stroke='%23ffffff' stroke-opacity='.78' stroke-width='3.5'/%3E%3Cpath d='M0 48 C26 55 54 53 80 40 C107 27 135 28 160 43 C187 59 218 56 246 40 C251 37 256 35 260 34' fill='none' stroke='%230ea5e9' stroke-opacity='.32' stroke-width='7'/%3E%3C/svg%3E");
+    background-repeat: repeat-x;
+    background-size: 260px 66px;
+    animation: waterTankSurfaceDrift 4600ms ease-in-out infinite alternate;
+    filter: drop-shadow(0 8px 10px rgba(2, 132, 199, 0.18));
+}
+
+.water-tank-fill::after {
+    position: absolute;
+    inset: 10px 0 0;
+    content: '';
+    z-index: 1;
+    opacity: 0.16;
+    background-image:
+        linear-gradient(
+            110deg,
+            transparent 0 44%,
+            rgba(255, 255, 255, 0.24) 48%,
+            transparent 54%
+        ),
+        linear-gradient(
+            70deg,
+            transparent 0 48%,
+            rgba(255, 255, 255, 0.14) 52%,
+            transparent 58%
+        );
+    background-size:
+        140px 90px,
+        180px 110px;
+    animation: waterTankCaustic 6200ms linear infinite;
+}
+
+.water-tank-wave {
+    position: absolute;
+    right: -260px;
+    left: -260px;
+    z-index: 7;
+    height: 64px;
+    background-repeat: repeat-x;
+    background-size: 260px 64px;
+    pointer-events: none;
+    will-change: transform;
+}
+
+.water-tank-wave-front {
+    top: -36px;
+    opacity: 0.72;
+    background-image: url("data:image/svg+xml,%3Csvg width='260' height='64' viewBox='0 0 260 64' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 38 C21 26 43 24 64 35 C87 47 111 47 136 31 C162 15 193 17 218 33 C235 44 247 42 260 34 L260 64 L0 64 Z' fill='%2346c5f3' fill-opacity='.6'/%3E%3Cpath d='M0 37 C21 25 43 23 64 34 C87 46 111 46 136 30 C162 14 193 16 218 32 C235 43 247 41 260 33' fill='none' stroke='%23e0f7ff' stroke-opacity='.55' stroke-width='2.5'/%3E%3C/svg%3E");
+    animation: waterTankWaveRight 3400ms ease-in-out infinite alternate;
+}
+
+.water-tank-wave-back {
+    top: -28px;
+    opacity: 0.5;
+    background-image: url("data:image/svg+xml,%3Csvg width='260' height='64' viewBox='0 0 260 64' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 31 C26 47 55 48 83 31 C111 14 139 16 166 35 C192 53 221 48 247 30 C252 26 256 24 260 23 L260 64 L0 64 Z' fill='%230ea5e9' fill-opacity='.44'/%3E%3C/svg%3E");
+    animation: waterTankWaveLeft 5200ms ease-in-out infinite alternate;
+}
+
+.water-tank-percent {
+    position: absolute;
+    inset: 0;
+    z-index: 8;
+    display: grid;
+    place-items: center;
+    color: #0f172a;
+    font-family: 'Exo 2', ui-sans-serif, system-ui, sans-serif;
+    font-size: 2.75rem;
+    font-weight: 700;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.theme-dark .water-tank-percent {
+    color: #f8fafc;
+    text-shadow: 0 1px 8px rgba(2, 6, 23, 0.7);
+}
+
+.water-tank-base {
+    position: absolute;
+    right: 26px;
+    bottom: 10px;
+    left: 26px;
+    height: 18px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #64748b, #cbd5e1, #64748b);
+    box-shadow: 0 10px 18px rgba(15, 23, 42, 0.16);
+}
+
+.theme-dark .water-tank-base {
+    background: linear-gradient(90deg, #334155, #94a3b8, #334155);
+}
+
+.water-tank-pipe {
+    position: absolute;
+    z-index: 0;
+    height: 16px;
+    border: 2px solid rgba(15, 23, 42, 0.72);
+    background: linear-gradient(180deg, #e2e8f0, #94a3b8);
+}
+
+.theme-dark .water-tank-pipe {
+    border-color: rgba(226, 232, 240, 0.72);
+    background: linear-gradient(180deg, #94a3b8, #334155);
+}
+
+.water-tank-pipe-in {
+    top: 62px;
+    left: 0;
+    width: 90px;
+    border-radius: 999px 0 0 999px;
+}
+
+.water-tank-pipe-out {
+    right: 0;
+    bottom: 94px;
+    width: 90px;
+    border-radius: 0 999px 999px 0;
+}
+
 @keyframes timelapseStripeMove {
     0% {
         background-position: 0 0;
@@ -69,5 +347,88 @@
 
     100% {
         background-position: 24px 0;
+    }
+}
+
+@keyframes waterTankLevel {
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(8px);
+    }
+}
+
+@keyframes waterTankWave {
+    0% {
+        transform: translateX(0);
+    }
+
+    100% {
+        transform: translateX(224px);
+    }
+}
+
+@keyframes waterTankSurface {
+    0% {
+        background-position:
+            0 0,
+            0 0;
+    }
+
+    100% {
+        background-position:
+            0 0,
+            224px 0;
+    }
+}
+
+@keyframes waterTankSurfaceDrift {
+    0% {
+        transform: translateX(-34px) translateY(0);
+    }
+
+    50% {
+        transform: translateX(18px) translateY(-2px);
+    }
+
+    100% {
+        transform: translateX(54px) translateY(1px);
+    }
+}
+
+@keyframes waterTankWaveRight {
+    0% {
+        transform: translateX(-46px) translateY(1px);
+    }
+
+    100% {
+        transform: translateX(58px) translateY(-2px);
+    }
+}
+
+@keyframes waterTankWaveLeft {
+    0% {
+        transform: translateX(52px) translateY(-1px);
+    }
+
+    100% {
+        transform: translateX(-42px) translateY(2px);
+    }
+}
+
+@keyframes waterTankCaustic {
+    0% {
+        background-position:
+            0 0,
+            0 0;
+    }
+
+    100% {
+        background-position:
+            92px 0,
+            -118px 0;
     }
 }

@@ -233,8 +233,23 @@ class LokasiController extends Controller
         $resourceMeta = $this->getResourceMeta($request);
         $activeId = $request->integer('active_id');
         $perusahaanId = $request->integer('perusahaan_id');
+        $user = $request->user();
         $selectedPerusahaan = $perusahaanId > 0
-            ? Perusahaan::query()->select('id', 'nama_perusahaan')->find($perusahaanId)
+            ? Perusahaan::query()
+                ->select('id', 'nama_perusahaan')
+                ->when(
+                    $user instanceof User && ! $user->isAdministrator(),
+                    function ($query) use ($user): void {
+                        $perusahaanIds = $user->accessiblePerusahaanIds();
+
+                        if (count($perusahaanIds) > 0) {
+                            $query->whereKey($perusahaanIds);
+                        } else {
+                            $query->whereRaw('1 = 0');
+                        }
+                    },
+                )
+                ->find($perusahaanId)
             : null;
 
         $lokasi = $this->buildLokasiQuery($search, $selectedPerusahaan?->id)
@@ -299,6 +314,7 @@ class LokasiController extends Controller
         $hasProtocolColumn = $this->hasProtocolColumn();
         $hasPortableColumn = $this->hasPortableColumn();
         $hasApiTable = $this->hasApiTable();
+        $user = request()->user();
 
         return Lokasi::query()
             ->with([
@@ -309,6 +325,7 @@ class LokasiController extends Controller
                     ? ['users:id,name,email,role,photo_path']
                     : []),
             ])
+            ->when($user instanceof User, fn ($query) => $query->visibleTo($user))
             ->when($perusahaanId, fn ($query) => $query->where('perusahaan_id', $perusahaanId))
             ->when($search !== '', function ($query) use ($search, $hasTipeMonitoringTable, $hasAlamatColumn, $hasProtocolColumn, $hasPortableColumn, $hasApiTable) {
                 $query->where(function ($nestedQuery) use ($search, $hasTipeMonitoringTable, $hasAlamatColumn, $hasProtocolColumn, $hasPortableColumn, $hasApiTable) {
@@ -413,8 +430,22 @@ class LokasiController extends Controller
 
     protected function getPerusahaanOptions()
     {
+        $user = request()->user();
+
         return Perusahaan::query()
             ->select('id', 'nama_perusahaan')
+            ->when(
+                $user instanceof User && ! $user->isAdministrator(),
+                function ($query) use ($user): void {
+                    $perusahaanIds = $user->accessiblePerusahaanIds();
+
+                    if (count($perusahaanIds) > 0) {
+                        $query->whereKey($perusahaanIds);
+                    } else {
+                        $query->whereRaw('1 = 0');
+                    }
+                },
+            )
             ->orderBy('nama_perusahaan')
             ->get()
             ->map(fn (Perusahaan $perusahaan): array => [
@@ -611,18 +642,22 @@ class LokasiController extends Controller
 
     protected function getStats(): array
     {
+        $user = request()->user();
+        $baseQuery = Lokasi::query()
+            ->when($user instanceof User, fn ($query) => $query->visibleTo($user));
+
         return [
-            'total_lokasi' => Lokasi::count(),
-            'total_perusahaan_terhubung' => Lokasi::query()
+            'total_lokasi' => (clone $baseQuery)->count(),
+            'total_perusahaan_terhubung' => (clone $baseQuery)
                 ->whereNotNull('perusahaan_id')
                 ->distinct('perusahaan_id')
                 ->count('perusahaan_id'),
-            'dengan_topic' => Lokasi::query()
+            'dengan_topic' => (clone $baseQuery)
                 ->whereNotNull('topic')
                 ->where('topic', '!=', '')
                 ->count(),
             'portabel' => $this->hasPortableColumn()
-                ? Lokasi::query()->where('is_portable', true)->count()
+                ? (clone $baseQuery)->where('is_portable', true)->count()
                 : 0,
         ];
     }

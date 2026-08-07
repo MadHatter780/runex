@@ -6,7 +6,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-test('user create from user management does not assign perusahaan', function () {
+test('operator create from user management does not assign perusahaan', function () {
     $admin = User::factory()->create([
         'role' => 'admin',
     ]);
@@ -16,7 +16,7 @@ test('user create from user management does not assign perusahaan', function () 
         ->post(route('management.user.store'), [
             'name' => 'Operator Baru',
             'email' => 'operator-baru@example.com',
-            'role' => 'user',
+            'role' => 'operator',
             'password' => 'password123',
             'password_confirmation' => 'password123',
         ]);
@@ -37,7 +37,7 @@ test('user update from user management keeps perusahaan empty', function () {
     ]);
 
     $user = User::factory()->create([
-        'role' => 'user',
+        'role' => 'admin-pt',
         'perusahaan_id' => null,
     ]);
 
@@ -72,7 +72,7 @@ test('user can assign multiple perusahaan from user management', function () {
     ]);
 
     $user = User::factory()->create([
-        'role' => 'user',
+        'role' => 'admin-pt',
         'perusahaan_id' => null,
     ]);
 

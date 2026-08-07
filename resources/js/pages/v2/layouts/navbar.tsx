@@ -1,4 +1,4 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import {
     ArrowLeft,
     Bell,
@@ -56,12 +56,13 @@ export default function Navbar({
     const userName = user?.name ?? 'Guest';
     const userEmail = user?.email ?? '-';
     const userRole = user?.role;
-    const userInitials = userName
-        .split(' ')
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((part) => part[0]?.toUpperCase() ?? '')
-        .join('') || 'G';
+    const userInitials =
+        userName
+            .split(' ')
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((part) => part[0]?.toUpperCase() ?? '')
+            .join('') || 'G';
     const currentPath = page.url.split('?')[0];
     const breadcrumbSegments = currentPath
         .split('/')
@@ -84,14 +85,16 @@ export default function Navbar({
             return;
         }
 
-        window.location.href = '/dashboard';
+        router.visit('/dashboard', {
+            preserveScroll: true,
+        });
     };
 
     return (
         <nav
             className={`sticky top-0 z-30 flex h-16 w-full shrink-0 items-center justify-between border-b px-3 backdrop-blur sm:px-4 lg:px-6 ${
                 isDarkMode
-                    ? 'border-slate-700 bg-slate-900/95'
+                    ? 'border-[#2a2a2a] bg-[#111111]/95 shadow-none'
                     : 'border-slate-200 bg-white/95'
             }`}
         >
@@ -102,7 +105,7 @@ export default function Navbar({
                         onClick={handleBack}
                         className={`rounded-lg border p-2 transition-colors ${
                             isDarkMode
-                                ? 'border-slate-700 text-slate-200 hover:bg-slate-800'
+                                ? 'border-[#2a2a2a] bg-[#181818] text-[#d8dce3] hover:border-cyan-400/40 hover:bg-[#202020] hover:text-white'
                                 : 'border-slate-200 text-slate-700 hover:bg-slate-100'
                         }`}
                         aria-label="Kembali"
@@ -116,7 +119,7 @@ export default function Navbar({
                         onClick={onOpenSidebar}
                         className={`rounded-lg border p-2 transition-colors ${
                             isDarkMode
-                                ? 'border-slate-700 text-slate-200 hover:bg-slate-800'
+                                ? 'border-[#2a2a2a] bg-[#181818] text-[#d8dce3] hover:border-cyan-400/40 hover:bg-[#202020] hover:text-white'
                                 : 'border-slate-200 text-slate-700 hover:bg-slate-100'
                         }`}
                         aria-label="Open sidebar"
@@ -135,15 +138,19 @@ export default function Navbar({
                                 className="flex items-center gap-1.5"
                             >
                                 {index > 0 ? (
-                                    <span className="text-slate-500">{'>'}</span>
+                                    <span className="text-slate-500">
+                                        {'>'}
+                                    </span>
                                 ) : null}
                                 <span
                                     className={
                                         isLastSegment
                                             ? isDarkMode
-                                                ? 'font-semibold text-slate-100'
+                                                ? 'font-semibold text-[#f4f5f8]'
                                                 : 'font-semibold text-slate-900'
-                                            : 'text-slate-400'
+                                            : isDarkMode
+                                              ? 'text-[#7f8898]'
+                                              : 'text-slate-400'
                                     }
                                 >
                                     {segment}
@@ -161,7 +168,7 @@ export default function Navbar({
                 <div
                     className={`hidden h-10 w-72 items-center rounded-lg border px-3 ${
                         isDarkMode
-                            ? 'border-slate-700 bg-slate-800/80'
+                            ? 'border-[#2a2a2a] bg-[#181818]/90'
                             : 'border-slate-200 bg-white'
                     }`}
                 >
@@ -176,7 +183,7 @@ export default function Navbar({
                         placeholder="Cari panel, data, atau lokasi..."
                         className={`w-full bg-transparent pl-2 text-sm outline-none ${
                             isDarkMode
-                                ? 'text-slate-100 placeholder:text-slate-500'
+                                ? 'text-[#f4f5f8] placeholder:text-[#7f8898]'
                                 : 'text-slate-700 placeholder:text-slate-400'
                         }`}
                     />
@@ -187,7 +194,7 @@ export default function Navbar({
                     onClick={onToggleTheme}
                     className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
                         isDarkMode
-                            ? 'border-slate-700 bg-slate-800 text-slate-100 hover:bg-slate-700'
+                            ? 'border-[#2a2a2a] bg-[#181818] text-[#d8dce3] hover:border-cyan-400/40 hover:bg-[#202020] hover:text-white'
                             : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
                     }`}
                     title={
@@ -308,7 +315,7 @@ export default function Navbar({
                     type="button"
                     className={`hidden rounded-lg border p-2 transition-colors ${
                         isDarkMode
-                            ? 'border-slate-700 text-slate-300 hover:bg-slate-800'
+                            ? 'border-[#2a2a2a] text-[#a6adbb] hover:bg-[#202020]'
                             : 'border-slate-200 text-slate-500 hover:bg-slate-100'
                     }`}
                 >
@@ -321,14 +328,14 @@ export default function Navbar({
                             type="button"
                             className={`hidden items-center gap-2 rounded-lg border px-2 py-1.5 transition-colors lg:flex ${
                                 isDarkMode
-                                    ? 'border-slate-700 hover:bg-slate-800'
+                                    ? 'border-[#2a2a2a] bg-[#181818] hover:border-cyan-400/40 hover:bg-[#202020]'
                                     : 'border-slate-200 hover:bg-slate-100'
                             }`}
                         >
                             <div
                                 className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold ${
                                     isDarkMode
-                                        ? 'bg-slate-700 text-slate-100'
+                                        ? 'bg-[#202020] text-[#f4f5f8] ring-1 ring-white/8'
                                         : 'bg-slate-900 text-white'
                                 }`}
                             >
@@ -340,23 +347,24 @@ export default function Navbar({
                                         ? 'Superadmin'
                                         : userRole === 'admin'
                                           ? 'Admin'
-                                          : 'Guest'}
+                                          : userRole === 'admin-pt'
+                                            ? 'Admin PT'
+                                            : userRole === 'operator'
+                                              ? 'Operator'
+                                              : 'Guest'}
                                 </p>
                                 <p className="max-w-32 truncate text-sm font-medium">
                                     {userName}
                                 </p>
                             </div>
-                            <ChevronDown
-                                size={16}
-                                className="text-slate-400"
-                            />
+                            <ChevronDown size={16} className="text-slate-400" />
                         </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent
                         align="end"
                         className={`w-64 rounded-xl border p-2 ${
                             isDarkMode
-                                ? 'border-slate-700 bg-slate-900 text-slate-100'
+                                ? 'border-[#2a2a2a] bg-[#111111] text-[#f4f5f8]'
                                 : 'border-slate-200 bg-white text-slate-800'
                         }`}
                     >
@@ -365,7 +373,7 @@ export default function Navbar({
                                 <div
                                     className={`flex h-10 w-10 items-center justify-center rounded-full text-sm font-semibold ${
                                         isDarkMode
-                                            ? 'bg-slate-700 text-slate-100'
+                                            ? 'bg-[#202020] text-[#f4f5f8] ring-1 ring-white/8'
                                             : 'bg-slate-900 text-white'
                                     }`}
                                 >
@@ -383,14 +391,14 @@ export default function Navbar({
                         </DropdownMenuLabel>
                         <DropdownMenuSeparator
                             className={
-                                isDarkMode ? 'bg-slate-700' : 'bg-slate-200'
+                                isDarkMode ? 'bg-[#2a2a2a]' : 'bg-slate-200'
                             }
                         />
                         <DropdownMenuItem
                             asChild
                             className={`rounded-lg ${
                                 isDarkMode
-                                    ? 'focus:bg-slate-800 focus:text-slate-100'
+                                    ? 'focus:bg-[#202020] focus:text-[#f4f5f8]'
                                     : 'focus:bg-slate-100 focus:text-slate-900'
                             }`}
                         >

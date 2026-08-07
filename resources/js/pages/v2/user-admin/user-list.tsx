@@ -43,7 +43,7 @@ import { Label } from '@/components/ui/label';
 import MainLayouts from '@/pages/v2/layouts/main-layouts';
 import { type FlashMessage, type SharedData } from '@/types';
 
-type UserRole = 'superadmin' | 'admin' | 'user';
+type UserRole = 'superadmin' | 'admin' | 'admin-pt' | 'operator';
 
 type ManagedUser = {
     id: number;
@@ -103,13 +103,14 @@ type AssignPerusahaanFormData = {
 const ROLE_OPTIONS: Array<{ value: UserRole; label: string }> = [
     { value: 'superadmin', label: 'Superadmin' },
     { value: 'admin', label: 'Admin' },
-    { value: 'user', label: 'User' },
+    { value: 'admin-pt', label: 'Admin PT' },
+    { value: 'operator', label: 'Operator' },
 ];
 
 const emptyUserForm: UserFormData = {
     name: '',
     email: '',
-    role: 'user' as UserRole,
+    role: 'operator' as UserRole,
     password: '',
     password_confirmation: '',
     photo: null,
@@ -294,6 +295,8 @@ export default function UserListPage({
                 return 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200';
             case 'admin':
                 return 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200';
+            case 'admin-pt':
+                return 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200';
             default:
                 return 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200';
         }
@@ -558,16 +561,16 @@ export default function UserListPage({
                                                             </span>
                                                         </td>
                                                         <td className="px-5 py-4 text-slate-600 dark:text-slate-300">
-                                                            {user.perusahaan_names.length ? (
+                                                            {user
+                                                                .perusahaan_names
+                                                                .length ? (
                                                                 <div className="flex flex-wrap gap-2">
                                                                     {user.perusahaan_names.map(
                                                                         (
                                                                             perusahaanName,
                                                                         ) => (
                                                                             <span
-                                                                                key={
-                                                                                    `${user.id}-${perusahaanName}`
-                                                                                }
+                                                                                key={`${user.id}-${perusahaanName}`}
                                                                                 className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                                                                             >
                                                                                 {
@@ -579,7 +582,8 @@ export default function UserListPage({
                                                                 </div>
                                                             ) : (
                                                                 <span className="text-xs text-slate-400 dark:text-slate-500">
-                                                                    Belum terhubung
+                                                                    Belum
+                                                                    terhubung
                                                                 </span>
                                                             )}
                                                         </td>
@@ -606,7 +610,8 @@ export default function UserListPage({
                                                                     className="rounded-lg border-cyan-200 bg-cyan-50 text-cyan-700 hover:bg-cyan-100 dark:border-cyan-500/30 dark:bg-cyan-500/10 dark:text-cyan-200 dark:hover:bg-cyan-500/20"
                                                                 >
                                                                     <Building2 className="h-4 w-4" />
-                                                                    Assign Perusahaan
+                                                                    Assign
+                                                                    Perusahaan
                                                                 </Button>
                                                                 <Button
                                                                     type="button"
@@ -854,9 +859,7 @@ export default function UserListPage({
                         >
                             <DialogContent className="sm:max-w-xl">
                                 <DialogHeader>
-                                    <DialogTitle>
-                                        Assign Perusahaan
-                                    </DialogTitle>
+                                    <DialogTitle>Assign Perusahaan</DialogTitle>
                                     <DialogDescription>
                                         Atur perusahaan yang terhubung ke{' '}
                                         {assigningUser?.name}.
@@ -999,12 +1002,7 @@ function UserFormFields({
     errors: Record<string, string | undefined>;
     processing: boolean;
     onTextChange: (
-        key:
-            | 'name'
-            | 'email'
-            | 'role'
-            | 'password'
-            | 'password_confirmation',
+        key: 'name' | 'email' | 'role' | 'password' | 'password_confirmation',
         value: string,
     ) => void;
     onPhotoChange: (file: File | null) => void;
@@ -1234,15 +1232,22 @@ function AssignPerusahaanFields({
                 <div className="flex flex-col gap-2 sm:flex-row">
                     <select
                         value={activePendingPerusahaanId}
-                        disabled={processing || availablePerusahaan.length === 0}
+                        disabled={
+                            processing || availablePerusahaan.length === 0
+                        }
                         onChange={(event) =>
                             setPendingPerusahaanId(event.target.value)
                         }
                         className="h-10 flex-1 rounded-md border border-slate-200 bg-white px-3 text-sm shadow-xs outline-none focus:border-sky-400 dark:border-slate-700 dark:bg-slate-900"
                     >
-                        <option value="">Pilih perusahaan untuk ditambahkan</option>
+                        <option value="">
+                            Pilih perusahaan untuk ditambahkan
+                        </option>
                         {availablePerusahaan.map((perusahaan) => (
-                            <option key={perusahaan.id} value={String(perusahaan.id)}>
+                            <option
+                                key={perusahaan.id}
+                                value={String(perusahaan.id)}
+                            >
                                 {perusahaan.nama_perusahaan}
                             </option>
                         ))}
@@ -1250,7 +1255,9 @@ function AssignPerusahaanFields({
                     <Button
                         type="button"
                         variant="outline"
-                        disabled={processing || activePendingPerusahaanId === ''}
+                        disabled={
+                            processing || activePendingPerusahaanId === ''
+                        }
                         onClick={() => {
                             onPerusahaanToggle(activePendingPerusahaanId);
                             setPendingPerusahaanId('');
@@ -1282,7 +1289,9 @@ function AssignPerusahaanFields({
                                     size="sm"
                                     disabled={processing}
                                     onClick={() =>
-                                        onPerusahaanToggle(String(perusahaan.id))
+                                        onPerusahaanToggle(
+                                            String(perusahaan.id),
+                                        )
                                     }
                                     className="h-9 rounded-xl px-3 text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-300"
                                 >

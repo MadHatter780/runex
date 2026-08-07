@@ -13,8 +13,8 @@ return new class extends Migration
     {
         Schema::table('users', function (Blueprint $table) {
             if (! Schema::hasColumn('users', 'role')) {
-                $table->enum('role', ['superadmin', 'admin', 'user'])
-                    ->default('user')
+                $table->enum('role', ['superadmin', 'admin', 'admin-pt', 'operator'])
+                    ->default('operator')
                     ->after('email');
             }
         });

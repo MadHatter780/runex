@@ -59,7 +59,7 @@ type InitialHourlyKwhPeak = {
 const HOURLY_KWH_REFRESH_INTERVAL_MS = 60 * 60 * 1000;
 
 export function useMonitoringDashboardData(
-    initialTopic: string,
+    initialTopic: string | null | undefined,
     lokasiSlug: string,
     initialHourlyKwhPeaks: InitialHourlyKwhPeak[] = [],
 ) {
@@ -129,11 +129,12 @@ export function useMonitoringDashboardData(
         };
     }, [lokasiSlug]);
 
-    const mqttTopic = initialTopic.trim();
+    const mqttTopic =
+        typeof initialTopic === 'string' ? initialTopic.trim() : '';
     const { payloadData, lastUpdatedAt: mqttLastUpdatedAt } = useMqttTopicData({
         ...MQTT_TOPIC_CONFIG,
         minUpdateIntervalMs: performanceProfile.mqttMinUpdateIntervalMs,
-        topic: mqttTopic,
+        topic: mqttTopic || undefined,
     });
     const {
         trendData: currentTrendData,

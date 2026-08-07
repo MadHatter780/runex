@@ -47,13 +47,14 @@ export function PerusahaanFormFields({
                     onChange={(event) =>
                         onTextChange('nama_perusahaan', event.target.value)
                     }
+                    className="dark:border-slate-600 dark:bg-slate-950/70 dark:text-slate-100 dark:focus-visible:border-sky-400 dark:focus-visible:ring-sky-400/20"
                 />
                 <InputError message={errors.nama_perusahaan} />
             </div>
 
-            <div className="grid gap-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
+            <div className="grid gap-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-4 dark:border-slate-700 dark:bg-slate-950/40">
                 <div className="flex items-start gap-4">
-                    <div className="relative flex h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                    <div className="relative flex h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 text-slate-500 dark:border-slate-600 dark:bg-slate-800 dark:text-sky-200">
                         {photoPreviewUrl ? (
                             <img
                                 src={photoPreviewUrl}
@@ -85,7 +86,7 @@ export function PerusahaanFormFields({
                             onChange={(event) =>
                                 onPhotoChange(event.target.files?.[0] ?? null)
                             }
-                            className="cursor-pointer dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                            className="cursor-pointer dark:border-slate-600 dark:bg-slate-950/70 dark:text-slate-300 dark:file:bg-sky-500/15 dark:file:text-sky-200 dark:hover:file:bg-sky-500/25 dark:focus-visible:border-sky-400 dark:focus-visible:ring-sky-400/20"
                         />
 
                         {data.foto_perusahaan ? (
@@ -95,6 +96,7 @@ export function PerusahaanFormFields({
                                 size="sm"
                                 disabled={processing}
                                 onClick={() => onPhotoChange(null)}
+                                className="dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                             >
                                 Hapus File Pilihan
                             </Button>
@@ -103,7 +105,7 @@ export function PerusahaanFormFields({
                 </div>
 
                 {showExistingPhotoOption && onRemovePhotoChange ? (
-                    <label className="flex items-start gap-3 rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-600 dark:border-slate-800 dark:text-slate-300">
+                    <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-300">
                         <Checkbox
                             checked={shouldRemovePhoto}
                             disabled={
@@ -112,7 +114,7 @@ export function PerusahaanFormFields({
                             onCheckedChange={(checked) =>
                                 onRemovePhotoChange(checked === true)
                             }
-                            className="mt-0.5"
+                            className="mt-0.5 dark:border-slate-500 dark:data-[state=checked]:border-sky-500 dark:data-[state=checked]:bg-sky-500 dark:data-[state=checked]:text-slate-950"
                         />
                         <span>Hapus foto lama saat simpan perubahan.</span>
                     </label>
@@ -131,7 +133,7 @@ export function PerusahaanFormFields({
                     onChange={(event) =>
                         onTextChange('deskripsi_perusahaan', event.target.value)
                     }
-                    className="min-h-28 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm shadow-xs transition outline-none focus:border-sky-400 focus:ring-[3px] focus:ring-sky-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-sky-500/20"
+                    className="min-h-28 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm shadow-xs transition outline-none placeholder:text-slate-400 focus:border-sky-400 focus:ring-[3px] focus:ring-sky-100 dark:border-slate-600 dark:bg-slate-950/70 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-sky-400 dark:focus:ring-sky-400/20"
                     placeholder="Tulis deskripsi singkat perusahaan..."
                 />
                 <InputError message={errors.deskripsi_perusahaan} />

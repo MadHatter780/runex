@@ -12,6 +12,7 @@ export type MqttPayloadData = number | Record<string, unknown> | null;
 
 type UseMqttTopicDataOptions = {
     brokerUrl?: string;
+    enabled?: boolean;
     topic?: string;
     username?: string;
     password?: string;
@@ -109,6 +110,7 @@ export function useMqttTopicData(
     options: UseMqttTopicDataOptions = {},
 ): UseMqttTopicDataResult {
     const brokerUrl = options.brokerUrl ?? DEFAULT_BROKER_URL;
+    const enabled = options.enabled ?? true;
     const topic = options.topic ?? DEFAULT_TOPIC;
     const username = options.username ?? DEFAULT_USERNAME;
     const password = options.password ?? DEFAULT_PASSWORD;
@@ -125,6 +127,15 @@ export function useMqttTopicData(
     const lastRawMessageRef = useRef<string | null>(null);
 
     useEffect(() => {
+        if (!enabled) {
+            setMqttStatus('disconnected');
+            setMqttError(null);
+            setRawPayload(null);
+            setPayloadData(null);
+
+            return;
+        }
+
         const client = mqtt.connect(brokerUrl, {
             clientId: `fullmes-${Math.random().toString(16).slice(2, 10)}`,
             username,
@@ -190,7 +201,15 @@ export function useMqttTopicData(
         return () => {
             client.end(true);
         };
-    }, [brokerUrl, logLabel, minUpdateIntervalMs, password, topic, username]);
+    }, [
+        brokerUrl,
+        enabled,
+        logLabel,
+        minUpdateIntervalMs,
+        password,
+        topic,
+        username,
+    ]);
 
     return {
         payloadData,

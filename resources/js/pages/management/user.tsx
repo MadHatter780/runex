@@ -22,7 +22,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-type UserRole = 'superadmin' | 'admin' | 'user';
+type UserRole = 'superadmin' | 'admin' | 'admin-pt' | 'operator';
 
 type ManagedUser = {
     id: number;
@@ -57,19 +57,30 @@ const ROLE_OPTIONS: Array<{
         iconClassName: 'text-sky-500',
     },
     {
-        value: 'user',
-        label: 'User',
+        value: 'admin-pt',
+        label: 'Admin PT',
+        icon: UserOutlined,
+        iconClassName: 'text-emerald-500',
+    },
+    {
+        value: 'operator',
+        label: 'Operator',
         icon: UserOutlined,
         iconClassName: 'text-slate-500',
     },
 ];
 
 const normalizeRole = (role: string | null | undefined): UserRole => {
-    if (role === 'superadmin' || role === 'admin' || role === 'user') {
+    if (
+        role === 'superadmin' ||
+        role === 'admin' ||
+        role === 'admin-pt' ||
+        role === 'operator'
+    ) {
         return role;
     }
 
-    return 'user';
+    return 'operator';
 };
 
 export default function ManagementUserPage({ users }: UserManagementPageProps) {
@@ -95,7 +106,7 @@ export default function ManagementUserPage({ users }: UserManagementPageProps) {
     const createForm = useForm({
         name: '',
         email: '',
-        role: 'user' as UserRole,
+        role: 'operator' as UserRole,
         password: '',
         password_confirmation: '',
         photo: null as File | null,
@@ -104,7 +115,7 @@ export default function ManagementUserPage({ users }: UserManagementPageProps) {
     const editForm = useForm({
         name: '',
         email: '',
-        role: 'user' as UserRole,
+        role: 'operator' as UserRole,
         password: '',
         password_confirmation: '',
         photo: null as File | null,

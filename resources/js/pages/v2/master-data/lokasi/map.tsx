@@ -1,7 +1,15 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, Crosshair, MapPin, MapPinned, Search } from 'lucide-react';
+import {
+    ArrowLeft,
+    Crosshair,
+    MapPin,
+    MapPinned,
+    Maximize2,
+    Minimize2,
+    Search,
+} from 'lucide-react';
 import maplibregl from 'maplibre-gl';
 import {
     useCallback,
@@ -71,6 +79,7 @@ export default function LokasiMapPage({
     selectedPerusahaan,
 }: LokasiMapPageProps) {
     const [searchInput, setSearchInput] = useState(() => filters.search);
+    const mapPanelRef = useRef<HTMLDivElement | null>(null);
     const mapContainerRef = useRef<HTMLDivElement | null>(null);
     const mapRef = useRef<maplibregl.Map | null>(null);
     const popupRef = useRef<maplibregl.Popup | null>(null);
@@ -100,6 +109,7 @@ export default function LokasiMapPage({
     const [selectedLokasiId, setSelectedLokasiId] = useState<number | null>(
         filters.active_id,
     );
+    const [isMapFullscreen, setIsMapFullscreen] = useState(false);
 
     const activeLokasiId = useMemo(
         () =>
@@ -125,7 +135,10 @@ export default function LokasiMapPage({
 
             if (shouldFly) {
                 mapRef.current.flyTo({
-                    center: [item.koordinat_x as number, item.koordinat_y as number],
+                    center: [
+                        item.koordinat_x as number,
+                        item.koordinat_y as number,
+                    ],
                     zoom: 14.2,
                     essential: true,
                 });
@@ -159,7 +172,10 @@ export default function LokasiMapPage({
             `;
 
             popupRef.current
-                .setLngLat([item.koordinat_x as number, item.koordinat_y as number])
+                .setLngLat([
+                    item.koordinat_x as number,
+                    item.koordinat_y as number,
+                ])
                 .setDOMContent(popupContent)
                 .addTo(mapRef.current);
         },
@@ -202,6 +218,62 @@ export default function LokasiMapPage({
             },
         );
     };
+
+    const toggleMapFullscreen = async () => {
+        if (!mapPanelRef.current) {
+            return;
+        }
+
+        try {
+            if (document.fullscreenElement === mapPanelRef.current) {
+                await document.exitFullscreen();
+                return;
+            }
+
+            await mapPanelRef.current.requestFullscreen();
+        } catch {
+            setIsMapFullscreen(false);
+        }
+    };
+
+    useEffect(() => {
+        const handleFullscreenChange = () => {
+            setIsMapFullscreen(
+                document.fullscreenElement === mapPanelRef.current,
+            );
+        };
+
+        document.addEventListener('fullscreenchange', handleFullscreenChange);
+
+        return () => {
+            document.removeEventListener(
+                'fullscreenchange',
+                handleFullscreenChange,
+            );
+        };
+    }, []);
+
+    useEffect(() => {
+        let secondFrameId: number | null = null;
+        const resizeMap = () => {
+            mapRef.current?.resize();
+            mapRef.current?.triggerRepaint();
+        };
+        const firstFrameId = window.requestAnimationFrame(() => {
+            secondFrameId = window.requestAnimationFrame(resizeMap);
+        });
+        const resizeTimer = window.setTimeout(resizeMap, 250);
+
+        return () => {
+            window.cancelAnimationFrame(firstFrameId);
+
+            if (secondFrameId !== null) {
+                window.cancelAnimationFrame(secondFrameId);
+            }
+
+            window.clearTimeout(resizeTimer);
+        };
+    }, [isMapFullscreen]);
 
     useEffect(() => {
         if (!mapContainerRef.current || mapRef.current || !validLokasi.length) {
@@ -344,6 +416,15 @@ export default function LokasiMapPage({
                         <Head title={resourceMeta.map_page_title} />
 
                         <style>{`
+                .lokasi-map-panel:fullscreen {
+                    width: 100vw;
+                    height: 100vh;
+                    border: 0 !important;
+                    border-radius: 0 !important;
+                }
+                .lokasi-map-panel:fullscreen .lokasi-map-canvas {
+                    min-height: 0 !important;
+                }
                 .lokasi-map-popup .maplibregl-popup-content {
                     padding: 0;
                     border: 1px solid ${isDarkMode ? 'rgba(34, 211, 238, 0.18)' : 'rgba(56, 189, 248, 0.2)'};
@@ -640,7 +721,8 @@ export default function LokasiMapPage({
                             <div className="grid items-stretch gap-4 xl:min-h-[calc(100vh-12rem)] xl:grid-cols-[minmax(0,1.65fr)_24rem]">
                                 <section className="flex h-full flex-col">
                                     <div
-                                        className={`flex h-full flex-1 flex-col overflow-hidden rounded-[2rem] border shadow-sm ${
+                                        ref={mapPanelRef}
+                                        className={`lokasi-map-panel flex h-full flex-1 flex-col overflow-hidden rounded-[2rem] border shadow-sm ${
                                             isDarkMode
                                                 ? 'border-slate-800 bg-slate-900'
                                                 : 'border-slate-200 bg-white'
@@ -655,7 +737,9 @@ export default function LokasiMapPage({
                                         >
                                             <div>
                                                 <p className="text-sm font-semibold">
-                                                    {resourceMeta.map_page_title}
+                                                    {
+                                                        resourceMeta.map_page_title
+                                                    }
                                                 </p>
                                                 <p
                                                     className={`text-xs ${
@@ -669,7 +753,7 @@ export default function LokasiMapPage({
                                                 </p>
                                             </div>
                                             <div
-                                                className={`flex items-center gap-2 text-xs ${
+                                                className={`flex flex-wrap items-center justify-end gap-2 text-xs ${
                                                     isDarkMode
                                                         ? 'text-slate-400'
                                                         : 'text-slate-500'
@@ -693,13 +777,42 @@ export default function LokasiMapPage({
                                                 >
                                                     Live Explorer
                                                 </span>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="icon"
+                                                    onClick={() => {
+                                                        void toggleMapFullscreen();
+                                                    }}
+                                                    aria-label={
+                                                        isMapFullscreen
+                                                            ? 'Keluar dari layar penuh'
+                                                            : 'Tampilkan peta layar penuh'
+                                                    }
+                                                    title={
+                                                        isMapFullscreen
+                                                            ? 'Keluar dari layar penuh'
+                                                            : 'Layar penuh'
+                                                    }
+                                                    className={
+                                                        isDarkMode
+                                                            ? 'shrink-0 border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 hover:text-white'
+                                                            : 'shrink-0 border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-950'
+                                                    }
+                                                >
+                                                    {isMapFullscreen ? (
+                                                        <Minimize2 className="h-4 w-4" />
+                                                    ) : (
+                                                        <Maximize2 className="h-4 w-4" />
+                                                    )}
+                                                </Button>
                                             </div>
                                         </div>
 
                                         {validLokasi.length ? (
                                             <div
                                                 ref={mapContainerRef}
-                                                className="min-h-[38rem] w-full flex-1 lg:min-h-[44rem]"
+                                                className="lokasi-map-canvas min-h-[38rem] w-full flex-1 lg:min-h-[44rem]"
                                             />
                                         ) : (
                                             <div
@@ -907,7 +1020,7 @@ export default function LokasiMapPage({
                                                                     : 'border-slate-200 bg-white text-slate-700'
                                                             }`}
                                                         >
-                                                    {activeLokasi.topic ||
+                                                            {activeLokasi.topic ||
                                                                 'Tanpa topic MQTT'}
                                                         </p>
                                                         <p
@@ -950,7 +1063,6 @@ export default function LokasiMapPage({
                                                         {buildMonitoringHref(
                                                             activeLokasi.slug,
                                                             activeLokasi.topic,
-                                                            activeLokasi.monitoring_type,
                                                         ) ? (
                                                             <Button
                                                                 asChild
@@ -966,11 +1078,11 @@ export default function LokasiMapPage({
                                                                         buildMonitoringHref(
                                                                             activeLokasi.slug,
                                                                             activeLokasi.topic,
-                                                                            activeLokasi.monitoring_type,
                                                                         ) as string
                                                                     }
                                                                 >
-                                                                    Buka Monitoring
+                                                                    Buka
+                                                                    Monitoring
                                                                 </Link>
                                                             </Button>
                                                         ) : (
@@ -979,7 +1091,8 @@ export default function LokasiMapPage({
                                                                 disabled
                                                                 className="bg-slate-500 text-white opacity-70 hover:bg-slate-500"
                                                             >
-                                                                Dashboard belum terisi
+                                                                Dashboard belum
+                                                                terisi
                                                             </Button>
                                                         )}
                                                     </div>
@@ -1201,12 +1314,12 @@ export default function LokasiMapPage({
                                                                                             )
                                                                                         }
                                                                                     >
-                                                                                        Pilih Lokasi
+                                                                                        Pilih
+                                                                                        Lokasi
                                                                                     </Button>
                                                                                     {buildMonitoringHref(
                                                                                         item.slug,
                                                                                         item.topic,
-                                                                                        item.monitoring_type,
                                                                                     ) ? (
                                                                                         <Button
                                                                                             asChild
@@ -1222,11 +1335,11 @@ export default function LokasiMapPage({
                                                                                                     buildMonitoringHref(
                                                                                                         item.slug,
                                                                                                         item.topic,
-                                                                                                        item.monitoring_type,
                                                                                                     ) as string
                                                                                                 }
                                                                                             >
-                                                                                                Ke Monitoring
+                                                                                                Ke
+                                                                                                Monitoring
                                                                                             </Link>
                                                                                         </Button>
                                                                                     ) : (
@@ -1235,7 +1348,9 @@ export default function LokasiMapPage({
                                                                                             disabled
                                                                                             className="bg-slate-500 text-white opacity-70 hover:bg-slate-500"
                                                                                         >
-                                                                                            Dashboard belum terisi
+                                                                                            Dashboard
+                                                                                            belum
+                                                                                            terisi
                                                                                         </Button>
                                                                                     )}
                                                                                 </div>
@@ -1269,11 +1384,7 @@ function escapeHtml(value: string) {
         .replaceAll("'", '&#39;');
 }
 
-function buildMonitoringHref(
-    lokasiSlug: string | null,
-    topic: string | null,
-    monitoringType: string | null,
-) {
+function buildMonitoringHref(lokasiSlug: string | null, topic: string | null) {
     if (!lokasiSlug || lokasiSlug.trim() === '') {
         return null;
     }
@@ -1282,10 +1393,5 @@ function buildMonitoringHref(
         return null;
     }
 
-    const monitoringTypeSegment =
-        monitoringType && monitoringType.trim() !== ''
-            ? monitoringType.trim()
-            : 'tanpa-tipe-monitoring';
-
-    return `/monitoring/${lokasiSlug}/${encodeURIComponent(monitoringTypeSegment)}`;
+    return `/monitoring/${encodeURIComponent(lokasiSlug)}`;
 }
